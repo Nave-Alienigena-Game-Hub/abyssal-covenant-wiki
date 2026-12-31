@@ -272,6 +272,14 @@ def collect(folder):
     return out
 
 
+FONTS = ASSETS / "_Project" / "Resources" / "Fonts"
+(OUT / "fonts").mkdir(parents=True, exist_ok=True)
+for f in ("RedHatDisplay-500.ttf", "LICENSE-RedHatDisplay-500.txt"):
+    if (FONTS / f).exists():
+        shutil.copy(FONTS / f, OUT / "fonts" / f)
+    else:
+        print("  aviso: fonte não encontrada:", f)
+
 print("Lendo dados…")
 catalog = load_asset(ASSETS / "_Project" / "Resources" / "RunContentCatalog.asset") or {}
 live_cards = {ref_guid(x) for x in catalog.get("cards", [])}
@@ -418,8 +426,9 @@ for d in heroes:
 
 # ---------------------------------------------------------------- html
 CSS = """
+@font-face{font-family:'Red Hat Display';src:url('fonts/RedHatDisplay-500.ttf') format('truetype');font-weight:100 900;font-display:swap}
 :root{--bg:#0d0b12;--panel:#161220;--panel2:#1d1829;--line:#2f2740;--ink:#e8e2f0;--mut:#9a90ad;--acc:#c0392b;--gold:#d4a84b;--link:#e08a7a}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Red Hat Display',system-ui,sans-serif;font-weight:500}
 a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 header{background:linear-gradient(#1b1226,#120d1a);border-bottom:2px solid var(--acc);position:sticky;top:0;z-index:5}
 .top{max-width:1240px;margin:auto;display:flex;gap:18px;align-items:center;padding:10px 18px;flex-wrap:wrap}
@@ -456,7 +465,7 @@ def page(fname, title, body, depth=0):
     pre = "../" * depth
     nav = "".join(f'<a href="{pre}{u}">{t}</a>' for u, t in NAV)
     doc = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(title)} — Abyssal Covenant Wiki</title><style>{CSS}</style></head><body>
+<title>{html.escape(title)} — Abyssal Covenant Wiki</title><style>{CSS.replace("url('fonts/", "url('" + pre + "fonts/")}</style></head><body>
 <header><div class="top"><a class="logo" href="{pre}index.html">ABYSSAL COVENANT</a><nav>{nav}</nav>
 <input id="q" placeholder="Buscar…" autocomplete="off"></div><div id="res"></div></header>
 <main>{body}</main>

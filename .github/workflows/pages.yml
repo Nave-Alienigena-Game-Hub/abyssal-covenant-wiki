@@ -37,6 +37,7 @@ jobs:
             /Assets/_Project/Art/
             /Assets/_Project/Resources/UI/
             /Assets/_Project/Resources/Fonts/
+            /Assets/_Project/Resources/Economy/
             /Assets/_Project/Scripts/Progression/DifficultyRules.cs
             /Assets/_Project/Resources/RunContentCatalog.asset
             /Assets/_Project/Resources/RunContentCatalog.asset.meta

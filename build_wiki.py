@@ -263,32 +263,46 @@ def clean_text(s):
 
 # ---------------------------------------------------------------- dificuldade (lida de DifficultyRules.cs)
 def load_difficulty():
+    """Regras de dificuldade: nomes/regras de DifficultyRules.cs e percentuais de economia.json (se existir)."""
     f = ASSETS / "_Project" / "Scripts" / "Progression" / "DifficultyRules.cs"
     txt = f.read_text(encoding="utf-8", errors="replace")
     lv = re.findall(r'\("([^"]+)",\s*"([^"]+)"\)', txt.split("Levels =")[1].split("};")[0])
-    hp = re.search(r"EnemyHpPercent\(int level\) => level >= (\d+) \? (\d+)", txt)
-    dm = re.search(r"EnemyDamagePercent\(int level\) => level >= (\d+) \? (\d+)", txt)
-    return lv, (int(hp[1]), int(hp[2])), (int(dm[1]), int(dm[2]))
+    eco = {"ascensao.a8_vida_inimigo_pct": 110, "ascensao.a9_dano_inimigo_pct": 110,
+           "inimigos.vida_pct": 100, "inimigos.dano_pct": 100}
+    ej = ASSETS / "_Project" / "Resources" / "Economy" / "economia.json"
+    if ej.exists():
+        eco.update(json.loads(ej.read_text(encoding="utf-8")))
+    return [list(x) for x in lv], eco
+
+
+def enemy_pct(kind, lvl):
+    """Mesma conta de DifficultyRules.EnemyHpPercent / EnemyDamagePercent."""
+    asc = ECO["ascensao.a8_vida_inimigo_pct"] if kind == "vida" else ECO["ascensao.a9_dano_inimigo_pct"]
+    base = asc if lvl >= (8 if kind == "vida" else 9) else 100
+    n = ECO.get(f"inimigos.{kind}_pct.n{lvl}", 0)
+    knob = n if n > 0 else ECO[f"inimigos.{kind}_pct"]
+    return base * knob // 100
 
 
 try:
-    LEVELS, (HP_FROM, HP_PCT), (DMG_FROM, DMG_PCT) = load_difficulty()
+    LEVELS, ECO = load_difficulty()
+    if len(LEVELS) > 9:  # texto de A8 e A9 acompanha o economia.json, como no jogo
+        LEVELS[8][1] = f"Todos os inimigos têm {ECO['ascensao.a8_vida_inimigo_pct'] - 100}% mais vida."
+        LEVELS[9][1] = f"Todos os ataques inimigos causam {ECO['ascensao.a9_dano_inimigo_pct'] - 100}% mais dano."
 except Exception as ex:  # noqa
-    print("  aviso: não li DifficultyRules.cs:", ex)
-    LEVELS, (HP_FROM, HP_PCT), (DMG_FROM, DMG_PCT) = [], (99, 100), (99, 100)
-
-
-def ceil_pct(v, pct):
-    return v if pct == 100 else (v * pct + 99) // 100
+    print("  aviso: não li as regras de dificuldade:", ex)
+    LEVELS, ECO = [], {}
 
 
 def hp_at(v, lvl):
     # ApplyDifficulty: soma ceil(PV * (pct-100)/100) ao PV máximo
-    return v + (v * (HP_PCT - 100) + 99) // 100 if lvl >= HP_FROM and HP_PCT > 100 else v
+    pct = enemy_pct("vida", lvl)
+    return v + (v * (pct - 100) + 99) // 100 if pct > 100 else v
 
 
 def dmg_at(v, lvl):
-    return ceil_pct(v, DMG_PCT) if lvl >= DMG_FROM else v
+    pct = max(100, enemy_pct("dano", lvl))
+    return v if pct == 100 else (v * pct + 99) // 100
 
 
 def hits_of(lst, refs):
@@ -670,13 +684,12 @@ for en in enemies.values():
         b.append(f'<tr><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
     b.append("</table>")
     if LEVELS:
-        b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho. Valores vêm das regras do jogo (PV +10% a partir do nível "
-                 f"{HP_FROM}, dano +10% a partir do nível {DMG_FROM}, arredondados para cima). Não inclui Força, Vulnerável e outros modificadores em combate.</p>")
+        b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho, calculado com as regras e o economia.json do jogo (PV e dano a mais arredondados para cima). Não inclui) Força, Vulnerável e outros modificadores em combate.</p>")
         atk = [m for m in en["moves"] if m["hits"]]
         b.append("<table><tr><th>Nível</th><th>Regra nova</th><th>PV</th>" + "".join(f"<th>{e(m['name'])}</th>" for m in atk) + "</tr>")
         for lvl in range(len(LEVELS)):
             lo, hi = hp_at(en["hp"][0], lvl), hp_at(en["hp"][1], lvl)
-            changed = lvl in (0, HP_FROM, DMG_FROM) or lvl == len(LEVELS) - 1
+            changed = lvl == 0 or hp_at(100, lvl) != hp_at(100, lvl - 1) or dmg_at(100, lvl) != dmg_at(100, lvl - 1)
             cells = ""
             for m in atk:
                 hs = [dmg_at(h, lvl) for h in m["hits"]]
@@ -763,10 +776,10 @@ if LEVELS:
             "Texto igual ao das regras do jogo.</p>", "<table><tr><th>Nível</th><th>Nome</th><th>Regra</th><th>Inimigos</th></tr>"]
     for i, (n, r) in enumerate(LEVELS):
         eff = []
-        if i >= HP_FROM and HP_PCT > 100:
-            eff.append(f"PV ×{HP_PCT/100:g}")
-        if i >= DMG_FROM and DMG_PCT > 100:
-            eff.append(f"dano ×{DMG_PCT/100:g}")
+        if enemy_pct("vida", i) > 100:
+            eff.append(f"PV ×{enemy_pct('vida', i)/100:g}")
+        if enemy_pct("dano", i) > 100:
+            eff.append(f"dano ×{enemy_pct('dano', i)/100:g}")
         body.append(f"<tr><td><b>{i}</b></td><td>{e(n)}</td><td>{e(r)}</td><td>{e(', '.join(eff)) or '—'}</td></tr>")
     body.append("</table><p class='mut'>Nos inimigos, o PV a mais e o dano são arredondados para cima. A tabela de cada inimigo e chefe mostra os valores nível a nível.</p>")
     page("dificuldade.html", "Dificuldade", "\n".join(body))

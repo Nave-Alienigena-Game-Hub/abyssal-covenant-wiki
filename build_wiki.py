@@ -1,0 +1,746 @@
+#!/usr/bin/env python3
+"""Gera a wiki estática do Abyssal Covenant lendo os .asset do Unity.
+
+Uso:  python build_wiki.py [pasta-do-repo-do-jogo]   (saída em site/)
+Abrir: site/index.html  (não precisa de servidor)
+
+Lê Assets/_Project/Data/**/*.asset + Resources/RunContentCatalog.asset.
+Imagens: resolve o GUID do sprite -> .png e converte para webp reduzido.
+"""
+import hashlib, html, json, os, re, shutil, sys
+from collections import defaultdict
+from pathlib import Path
+
+import yaml
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+# Pasta do jogo: 1º argumento, variável ABYSSAL_REPO ou ../abyssal-covenant
+GAME = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("ABYSSAL_REPO", HERE.parent / "abyssal-covenant"))
+ASSETS = GAME / "Assets"
+DATA = ASSETS / "_Project" / "Data"
+OUT = HERE / "site"
+if not DATA.exists():
+    sys.exit(f"Não achei os dados do jogo em {DATA}. Passe o caminho do repo: python build_wiki.py <pasta>")
+IMG = OUT / "img"
+IMG.mkdir(parents=True, exist_ok=True)
+MAXW = 640
+
+# ---------------------------------------------------------------- enums
+CARD_TYPE = ["Ataque", "Habilidade", "Poder", "Estado", "Maldição"]
+RARITY = ["Inicial", "Comum", "Incomum", "Rara", "Especial", "Maldição"]
+TARGET = ["Nenhum", "Si mesmo", "Um inimigo", "Todos os inimigos", "Inimigo aleatório"]
+TIER = ["Comum", "Elite", "Chefe"]
+INTENT = ["Ataque", "Defesa", "Reforço", "Enfraquecer", "Ataque + Defesa", "Ataque + Debuff", "Desconhecida"]
+RELIC_RARITY = ["Inicial", "Comum", "Incomum", "Rara", "Chefe", "Loja", "Evento"]
+POTION_RARITY = ["Comum", "Incomum", "Rara"]
+POTION_CTX = ["—", "Mapa e combate", "Só combate", "Só mapa"]
+
+STATUS = {  # id -> (nome, debuff, decai, descrição curta)
+    0: ("Força", 0, 0, "Aumenta o dano de ataques. Pode ser negativa."),
+    1: ("Destreza", 0, 0, "Aumenta a Proteção ganha. Pode ser negativa."),
+    2: ("Vulnerável", 1, 1, "Recebe mais dano de ataques; diminui 1 por turno."),
+    3: ("Fraqueza", 1, 1, "Causa menos dano com ataques; diminui 1 por turno."),
+    4: ("Fragilidade", 1, 1, "Ganha menos Proteção; diminui 1 por turno."),
+    5: ("Sangramento", 1, 1, "Perde vida no fim do turno; diminui 1 por turno."),
+    6: ("Espinhos", 0, 0, "Devolve dano a quem o atacar."),
+    7: ("Placa", 0, 0, "Defesa que se mantém entre turnos."),
+    8: ("Frenesi", 0, 0, "Poder de sangue do Sanguinário."),
+    9: ("Fratura", 1, 0, "Mecânica do Carrasco: o alvo fica mais frágil a golpes pesados."),
+    10: ("Sentença", 1, 1, "Mecânica do Carrasco: marca o alvo para execução."),
+    11: ("Ímpeto", 0, 0, "Mecânica do Carrasco: embalo acumulado por ataques."),
+    12: ("Aparo", 0, 0, "Mecânica do Carrasco: desvia o próximo golpe."),
+    13: ("Postura do Carrasco", 0, 0, "Poder do Carrasco."),
+    14: ("Fúria Metódica", 0, 0, "Poder do Carrasco."),
+    15: ("Hemorragia", 1, 0, "Mecânica do Sanguinário: ferida aberta que cresce."),
+    16: ("Sangue", 0, 0, "Essência Rubra do Sanguinário, gasta em cartas de sangue."),
+    17: ("Contrato de Agonia", 0, 0, "Poder do Sanguinário."),
+    18: ("Sangue em Movimento", 0, 0, "Poder do Sanguinário."),
+    19: ("Liturgia Vermelha", 0, 1, "Poder temporário do Sanguinário."),
+    20: ("Dissonância", 1, 0, "Mecânica do Extraterrestre."),
+    21: ("Insight", 0, 0, "Mecânica do Extraterrestre."),
+    22: ("Interferência", 1, 0, "Mecânica do Extraterrestre."),
+    23: ("Previsão", 1, 0, "Mecânica do Extraterrestre."),
+    24: ("Realidade Deslocada", 0, 1, "Poder temporário do Extraterrestre."),
+    25: ("Poderes ativos", 0, 0, "Conta quantos Poderes estão em jogo."),
+    26: ("Queimadura", 1, 0, "Dano de fogo contínuo; base das reações da Elementalista."),
+    27: ("Marca de Fogo", 0, 0, "Marca elemental. Misturar marcas causa reações."),
+    28: ("Marca de Água", 0, 0, "Marca elemental. Misturar marcas causa reações."),
+    29: ("Marca de Vento", 0, 0, "Marca elemental. Misturar marcas causa reações."),
+    30: ("Marca de Terra", 0, 0, "Marca elemental. Misturar marcas causa reações."),
+    31: ("Foco", 0, 0, "Cresce ao insistir em um só elemento."),
+    32: ("Encarnação do Fogo", 0, 0, "Poder da Elementalista."),
+    33: ("Reação em Cadeia", 0, 0, "Poder da Elementalista."),
+    34: ("Encarnação da Água", 0, 0, "Poder da Elementalista."),
+    35: ("Encarnação do Vento", 0, 0, "Poder da Elementalista."),
+    36: ("Encarnação da Terra", 0, 0, "Poder da Elementalista."),
+    37: ("Missão do Fogo", 0, 0, "Missão da Elementalista."),
+    38: ("Missão da Água", 0, 0, "Missão da Elementalista."),
+    39: ("Missão do Vento", 0, 0, "Missão da Elementalista."),
+    40: ("Missão da Terra", 0, 0, "Missão da Elementalista."),
+    41: ("Papagaio", 0, 0, "Estágio do papagaio do Pirata."),
+    43: ("Dívida", 0, 0, "Mecânica do Pirata."),
+}
+
+# Textos copiados do tooltip do jogo (CombatHudInspection.cs) e ícones (CombatUiTheme.cs)
+REAL = {
+ 0:"Soma este valor ao dano de cada ataque.",
+ 1:"Soma este valor à Proteção que suas cartas dão.",
+ 2:"Recebe 50% a mais de dano de ataque.",
+ 3:"Causa 25% a menos de dano de ataque.",
+ 4:"Ganha 25% a menos de Proteção.",
+ 5:"No início do turno, perde este valor de vida, mesmo com Proteção.",
+ 6:"Quem atacar toma este valor de dano.",
+ 7:"Dá este valor de Proteção no fim de cada turno.",
+ 8:"Ganha este valor de Força sempre que um ataque tira vida.",
+ 9:"Cada ponto soma 1 de dano aos ataques do Carrasco contra este alvo. Algumas cartas gastam a Fratura para bater mais forte.",
+ 10:"Marca o alvo. Com pouca vida, ele toma dano extra de algumas cartas do Carrasco.",
+ 11:"Cada ataque do Carrasco enche 1. Quando enche, o próximo ataque gasta tudo e causa dano a mais.",
+ 12:"O próximo ataque inimigo perde até este valor de dano, e quem atacou leva esse dano de volta. Some no início do seu turno.",
+ 13:"O primeiro ataque de cada turno causa dano extra igual à Fratura do alvo.",
+ 14:"Quando o Ímpeto enche, o golpe causa 4 de dano a mais por ponto.",
+ 15:"Marca que as cartas do Sanguinário gastam para causar mais dano e gerar Sangue.",
+ 16:"Paga o custo vermelho das cartas. Você ganha ao perder PV com cartas e ao consumir Hemorragia. Fica guardado entre turnos e zera no fim da luta.",
+ 17:"No início do seu turno, perde 2 PV e ganha 2 de Sangue por ponto. Nunca deixa você com menos de 1 PV.",
+ 18:"Na primeira vez em cada turno que consome Hemorragia, compra 1 carta por ponto.",
+ 19:"Sacrifícios custam 1 PV a menos por ponto, no mínimo 1.",
+ 20:"Marcas do Extraterrestre. Com 3, o próximo ataque do alvo causa 25% menos dano. Com 6 vem o Colapso: 12 de dano que ignora Proteção, e as marcas zeram. O que passar de 6 fica no inimigo.",
+ 21:"Recurso do Extraterrestre, até 6. Algumas cartas gastam Insight.",
+ 22:"O próximo ataque deste inimigo causa 25% menos dano.",
+ 23:"Cada golpe do próximo ataque deste inimigo causa menos dano.",
+ 24:"Os efeitos ruins que você aplica nos inimigos valem em dobro.",
+ 26:"No início do turno, perde este valor de vida, mesmo com Proteção. Depois a Queimadura cai pela metade.",
+ 31:"Sobe 1 a cada carta seguida do mesmo elemento. Outro elemento volta para 1. Cada ponto acima do primeiro soma 1 ao dano, à Proteção e à Queimadura da carta.",
+ 33:"A primeira reação de cada turno acontece duas vezes.",
+ 43:"No começo do turno, a Dívida sai da sua energia. Cada ponto que faltar custa vida e descarta 1 carta da mão.",
+}
+ICON = {0:"Forca",1:"Destreza",2:"Vulneravel",3:"Fraqueza",4:"Fragil",5:"Sangramento",6:"Espinhos",7:"Fortificado",8:"Frenesi_de_Sangue",
+ 9:"Fratura",10:"Sentenca",11:"Impeto",12:"Aparo",13:"Postura_do_Carrasco",14:"Furia_Metodica",15:"Hemorragia",18:"Sangue_em_Movimento",
+ 20:"Dissonancia",21:"Insight",22:"Interferencia",23:"Previsao",24:"Realidade_Deslocada",25:"Poderes_Ativos",26:"Queimadura",
+ 27:"Marca_de_Fogo",28:"Marca_de_Agua",29:"Marca_de_Vento",30:"Marca_de_Terra",31:"Foco",32:"Encarnacao_do_Fogo",33:"Reacao_em_Cadeia",41:"Papagaio"}
+for _k,_v in REAL.items():
+    _n=STATUS[_k]; STATUS[_k]=(_n[0],_n[1],_n[2],_v)
+
+
+def status_name(i):
+    return STATUS.get(int(i), (f"Status {i}",))[0]
+
+
+# ---------------------------------------------------------------- loading
+def load_asset(path):
+    txt = path.read_text(encoding="utf-8", errors="replace")
+    lines = [l for l in txt.splitlines() if not l.startswith(("%YAML", "%TAG", "--- "))]
+    try:
+        doc = yaml.safe_load("\n".join(lines))
+    except Exception as e:  # noqa
+        return None
+    if not isinstance(doc, dict) or "MonoBehaviour" not in doc:
+        return None
+    d = doc["MonoBehaviour"]
+    refs = {}
+    for r in (d.get("references") or {}).get("RefIds") or []:
+        refs[r.get("rid")] = r
+    d["_refs"] = refs
+    return d
+
+
+print("Indexando GUIDs…")
+GUID_ASSET = {}   # guid -> .asset path
+GUID_IMG = {}     # guid -> png path
+IMG_BY_NAME = defaultdict(list)
+for meta in ASSETS.rglob("*.meta"):
+    n = meta.name
+    if not (n.endswith(".asset.meta") or n.endswith(".png.meta")):
+        continue
+    m = re.search(r"^guid: ([0-9a-f]{32})", meta.read_text(errors="replace"), re.M)
+    if not m:
+        continue
+    p = meta.with_suffix("")
+    if n.endswith(".asset.meta"):
+        GUID_ASSET[m.group(1)] = p
+    else:
+        GUID_IMG[m.group(1)] = p
+        IMG_BY_NAME[p.stem].append(p)
+
+_cache = {}
+
+
+def asset_by_guid(g):
+    if g not in GUID_ASSET:
+        return None
+    p = GUID_ASSET[g]
+    if p not in _cache:
+        _cache[p] = load_asset(p)
+    return _cache[p]
+
+
+def ref_guid(v):
+    if isinstance(v, dict) and v.get("guid"):
+        return v["guid"]
+    return None
+
+
+_img_done = {}
+
+
+def image(png):
+    """Converte para webp reduzido; devolve caminho relativo à raiz do site."""
+    if png is None or not Path(png).exists():
+        return None
+    png = Path(png)
+    if png in _img_done:
+        return _img_done[png]
+    h = hashlib.md5(str(png.relative_to(ASSETS)).encode()).hexdigest()[:10]
+    name = f"{re.sub(r'[^A-Za-z0-9_]', '', png.stem)[:40]}_{h}.webp"
+    dst = IMG / name
+    try:
+        if not dst.exists():
+            im = Image.open(png).convert("RGBA")
+            if im.width > MAXW:
+                im = im.resize((MAXW, round(im.height * MAXW / im.width)), Image.LANCZOS)
+            im.save(dst, "WEBP", quality=82)
+        _img_done[png] = f"img/{name}"
+    except Exception as e:  # noqa
+        print("  img falhou", png.name, e)
+        _img_done[png] = None
+    return _img_done[png]
+
+
+def img_from_ref(v):
+    g = ref_guid(v)
+    return image(GUID_IMG.get(g)) if g else None
+
+
+def img_by_names(*names):
+    for n in names:
+        if n in IMG_BY_NAME:
+            # prefere o PNG mais "completo" (maior)
+            cands = sorted(IMG_BY_NAME[n], key=lambda p: p.stat().st_size, reverse=True)
+            return image(cands[0])
+    return None
+
+
+# ---------------------------------------------------------------- effects
+_seen = set()
+
+
+def describe_effect(rid, refs, depth=0):
+    r = refs.get(rid)
+    if not r:
+        return None
+    cls = r["type"]["class"]
+    d = r.get("data") or {}
+    if cls == "DealDamageEffect":
+        return f"Causa {d.get('baseDamage')} de dano"
+    if cls == "GainBlockEffect":
+        return f"Ganha {d.get('baseBlock')} de Proteção"
+    if cls == "ApplyStatusEffect":
+        _seen.add(int(d.get("statusType", -1)))
+        alvo = "em si" if d.get("applyToSelf") else "no alvo"
+        return f"Aplica {d.get('stacks')} de {status_name(d.get('statusType', -1))} {alvo}"
+    if cls == "RepeatEffect":
+        inner = [describe_effect(x["rid"], refs, depth + 1) for x in d.get("nestedEffects") or []]
+        inner = [i for i in inner if i]
+        return f"{d.get('repeatCount')}× ({'; '.join(inner)})"
+    if cls == "HealEffect":
+        return f"Cura {d.get('amount', d.get('healAmount', ''))}"
+    words = re.sub(r"(?<!^)(?=[A-Z])", " ", cls.replace("Effect", "")).strip()
+    nums = [f"{k}={v}" for k, v in d.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    return words + (f" ({', '.join(nums[:3])})" if nums else "")
+
+
+def describe_effects(lst, refs):
+    out = [describe_effect(x["rid"], refs) for x in lst or [] if isinstance(x, dict)]
+    return [o for o in out if o]
+
+
+def clean_text(s):
+    if s is None:
+        return ""
+    s = re.sub(r"\{[a-z]?(\d+)\}", r"\1", str(s))
+    return s.replace("\n", " ").strip()
+
+
+# ---------------------------------------------------------------- collect
+def collect(folder):
+    out = []
+    for p in sorted((DATA / folder).rglob("*.asset")):
+        d = load_asset(p)
+        if d:
+            d["_path"] = p
+            out.append(d)
+    return out
+
+
+print("Lendo dados…")
+catalog = load_asset(ASSETS / "_Project" / "Resources" / "RunContentCatalog.asset") or {}
+live_cards = {ref_guid(x) for x in catalog.get("cards", [])}
+live_relics = {ref_guid(x) for x in catalog.get("relics", [])}
+live_pots = {ref_guid(x) for x in catalog.get("potions", [])}
+
+# guid por id para ligações
+guid_of_path = {p: g for g, p in GUID_ASSET.items()}
+
+heroes = collect("Characters")
+cards_raw = collect("Cards")
+enemies_raw = collect("Enemies")
+relics_raw = collect("Relics")
+pots_raw = collect("Potions")
+enc_raw = collect("Encounters")
+events_raw = collect("Events")
+mystic_raw = collect("MysticPlaces")
+acts_raw = [d for d in collect("Acts") if "actName" in d]
+
+HERO_NAME = {h["id"]: h.get("characterName", h["id"]) for h in heroes}
+HERO_TITLE = {h["id"]: h.get("title", "") for h in heroes}
+
+
+def slug(s):
+    return re.sub(r"[^A-Za-z0-9_\-]", "_", str(s))
+
+
+# ---------------------------------------------------------------- model
+cards = {}
+for d in cards_raw:
+    cid = d.get("id")
+    if not cid or cid in cards:
+        continue
+    g = guid_of_path.get(d["_path"])
+    art = img_from_ref(d.get("artwork")) or img_by_names(cid, cid + "_Art", cid.replace("CRD_", "CRD_") + "_Art")
+    cards[cid] = dict(
+        id=cid, name=d.get("title") or cid, desc=clean_text(d.get("description")),
+        hero=d.get("characterId") or "", cost=d.get("energyCost", 0), blood=d.get("bloodCost", 0),
+        type=CARD_TYPE[min(d.get("cardType", 0), 4)], rarity=RARITY[min(d.get("rarity", 0), 5)],
+        target=TARGET[min(d.get("targetType", 0), 4)],
+        up=d.get("hasUpgrade"), upname=d.get("upgradedTitle") or "",
+        updesc=clean_text(d.get("upgradedDescription")),
+        upcost=d.get("upgradedEnergyCost", d.get("energyCost", 0)),
+        img=art, live=(g in live_cards) if live_cards else True,
+        effects=(_seen.clear(), describe_effects(d.get("effects"), d["_refs"]))[1], guid=g,
+    )
+    describe_effects(d.get("upgradedEffects"), d["_refs"])
+    cards[cid]["sts"] = sorted(_seen)
+
+relics = {}
+for d in relics_raw:
+    rid = d.get("id")
+    if not rid or rid in relics:
+        continue
+    g = guid_of_path.get(d["_path"])
+    relics[rid] = dict(
+        id=rid, name=d.get("relicName") or rid, desc=clean_text(d.get("description")),
+        rarity=RELIC_RARITY[min(d.get("rarity", 0), 6)], img=img_from_ref(d.get("icon")) or img_by_names(rid),
+        live=(g in live_relics) if live_relics else True, guid=g,
+    )
+
+potions = {}
+for d in pots_raw:
+    pid = d.get("id")
+    if not pid or pid in potions:
+        continue
+    g = guid_of_path.get(d["_path"])
+    potions[pid] = dict(
+        id=pid, name=d.get("potionName") or pid, desc=clean_text(d.get("description")),
+        rarity=POTION_RARITY[min(d.get("rarity", 0), 2)], ctx=POTION_CTX[min(d.get("usageContext", 0), 3)],
+        price=f"{d.get('minPrice', 0)}–{d.get('maxPrice', 0)}", img=img_from_ref(d.get("icon")) or img_by_names(pid),
+        live=(g in live_pots) if live_pots else True,
+    )
+
+enemies = {}
+for d in enemies_raw:
+    eid = d.get("id")
+    if not eid or eid in enemies:
+        continue
+    moves = []
+    for m in d.get("moves") or []:
+        total = None
+        moves.append(dict(
+            name=m.get("moveName") or m.get("moveId"), intent=INTENT[min(m.get("intentType", 6), 6)],
+            weight=m.get("weight", 0), maxc=m.get("maxConsecutiveUses", 0),
+            effects=(_seen.clear(), describe_effects(m.get("effects"), d["_refs"]))[1],
+            sts=sorted(_seen),
+        ))
+    enemies[eid] = dict(
+        id=eid, name=d.get("enemyName") or eid, tier=TIER[min(d.get("tier", 0), 2)],
+        hp=(d.get("minHp"), d.get("maxHp")), moves=moves, guid=guid_of_path.get(d["_path"]),
+        img=img_from_ref(d.get("sprite")) or img_by_names(eid, eid + "_Sprite"),
+        traits=[str(t) for t in d.get("traits") or []],
+    )
+ENEMY_BY_GUID = {e["guid"]: e for e in enemies.values()}
+
+encounters = []
+for d in enc_raw:
+    en = []
+    for x in d.get("enemies") or []:
+        g = ref_guid(x) or ref_guid(x.get("enemy") if isinstance(x, dict) else None)
+        if g and g in ENEMY_BY_GUID:
+            en.append(ENEMY_BY_GUID[g]["id"])
+    encounters.append(dict(
+        id=d.get("id") or d["_path"].stem, name=d.get("encounterName") or d.get("id"), act=d.get("actIndex"),
+        elite=bool(d.get("isElite")), boss=bool(d.get("isBoss")),
+        gold=f"{d.get('goldRewardMin', 0)}–{d.get('goldRewardMax', 0)}", enemies=en,
+    ))
+
+events = []
+for d in events_raw + mystic_raw:
+    events.append(dict(
+        id=d.get("contentId"), name=d.get("displayName") or d.get("contentId"),
+        text=clean_text(d.get("summaryText") or d.get("themeDescription")),
+        mystic=d["_path"].parent.name.startswith("Mystic"),
+        choices=[dict(label=c.get("label"), desc=clean_text(c.get("description")),
+                      outcomes=[clean_text(b.get("resultNarrative")) for b in c.get("branches") or []])
+                 for c in d.get("choices") or []],
+    ))
+
+acts = [dict(id=a.get("id"), name=a.get("actName"), idx=a.get("actIndex"),
+             rmin=a.get("minRouteLength"), rmax=a.get("maxRouteLength"), paths=a.get("expectedPathCount"))
+        for a in acts_raw]
+acts.sort(key=lambda a: (a["idx"] or 0))
+
+# heróis
+hero_list = []
+for d in heroes:
+    hid = d["id"]
+    deck = defaultdict(int)
+    for x in d.get("startingDeck") or []:
+        a = asset_by_guid(ref_guid(x))
+        if a and a.get("id"):
+            deck[a["id"]] += 1
+    rel = asset_by_guid(ref_guid(d.get("startingRelic"))) if d.get("startingRelic") else None
+    hero_list.append(dict(
+        id=hid, name=d.get("characterName") or hid, title=d.get("title") or "", desc=clean_text(d.get("description")),
+        hp=d.get("maxHp"), energy=d.get("startingEnergy"), draw=d.get("startingDrawCount"), gold=d.get("startingGold"),
+        deck=dict(deck), relic=rel.get("id") if rel else None,
+        img=img_by_names(f"{hid}_Duel", f"{hid}_Combat_Arte2", f"{hid}_Combat", f"{hid}_Scene", hid),
+        scene=img_by_names(f"{hid}_Scene"),
+        img2=img_by_names(f"{hid}_Duel", f"{hid}_Combat"),
+    ))
+
+# ---------------------------------------------------------------- html
+CSS = """
+:root{--bg:#0d0b12;--panel:#161220;--panel2:#1d1829;--line:#2f2740;--ink:#e8e2f0;--mut:#9a90ad;--acc:#c0392b;--gold:#d4a84b;--link:#e08a7a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Georgia,'Times New Roman',serif}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+header{background:linear-gradient(#1b1226,#120d1a);border-bottom:2px solid var(--acc);position:sticky;top:0;z-index:5}
+.top{max-width:1240px;margin:auto;display:flex;gap:18px;align-items:center;padding:10px 18px;flex-wrap:wrap}
+.logo{font-size:21px;letter-spacing:2px;color:var(--gold);font-weight:bold}
+nav{display:flex;gap:14px;flex-wrap:wrap;flex:1}nav a{color:var(--ink);font-size:14px}
+#q{background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:6px 10px;border-radius:6px;width:210px}
+#res{position:absolute;right:18px;top:52px;background:var(--panel);border:1px solid var(--line);border-radius:6px;max-height:60vh;overflow:auto;width:340px;display:none}
+#res a{display:block;padding:6px 10px;border-bottom:1px solid var(--line);color:var(--ink)}#res a small{color:var(--mut)}
+main{max-width:1240px;margin:20px auto;padding:0 18px}
+h1{color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:6px;margin-top:6px}h2{color:var(--gold);margin-top:28px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:block;color:var(--ink)}
+.card:hover{border-color:var(--acc);text-decoration:none}.card img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0a0810;border-radius:6px}
+.card.cr img{aspect-ratio:3/4}.card b{display:block;margin-top:6px}.card small{color:var(--mut)}
+.noimg{width:100%;aspect-ratio:1/1;background:#0a0810;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:34px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+.info{display:flex;gap:22px;flex-wrap:wrap}.info img{max-width:360px;width:100%;border-radius:8px;background:#0a0810;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--panel2);color:var(--gold)}
+.tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 9px;font-size:12px;margin:0 4px 4px 0;color:var(--mut)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.filters select,.filters input{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+.mut{color:var(--mut)}.up{color:#7fd08a}.deb{color:#e07a7a}.crumb{color:var(--mut);font-size:13px;margin-bottom:4px}
+.hero{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+footer{max-width:1240px;margin:40px auto;padding:0 18px;color:var(--mut);font-size:12px}
+"""
+
+NAV = [("index.html", "Início"), ("herois.html", "Heróis"), ("cartas.html", "Cartas"), ("inimigos.html", "Inimigos"),
+       ("reliquias.html", "Relíquias"), ("pocoes.html", "Poções"), ("status.html", "Status"),
+       ("eventos.html", "Eventos"), ("encontros.html", "Encontros"), ("atos.html", "Atos")]
+
+SEARCH = []  # (nome, tipo, url)
+
+
+def page(fname, title, body, depth=0):
+    pre = "../" * depth
+    nav = "".join(f'<a href="{pre}{u}">{t}</a>' for u, t in NAV)
+    doc = f"""<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(title)} — Abyssal Covenant Wiki</title><style>{CSS}</style></head><body>
+<header><div class="top"><a class="logo" href="{pre}index.html">ABYSSAL COVENANT</a><nav>{nav}</nav>
+<input id="q" placeholder="Buscar…" autocomplete="off"></div><div id="res"></div></header>
+<main>{body}</main>
+<footer>Wiki gerada automaticamente a partir dos dados do jogo (<code>build_wiki.py</code>). Não edite à mão: rode o script de novo.</footer>
+<script>window.PRE="{pre}";</script><script src="{pre}search.js"></script></body></html>"""
+    p = OUT / fname
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(doc, encoding="utf-8")
+
+
+def e(s):
+    return html.escape(str(s if s is not None else ""))
+
+
+def imgtag(src, pre="", cls=""):
+    return f'<img loading="lazy" src="{pre}{src}" alt="">' if src else '<div class="noimg">☠</div>'
+
+
+def tile(url, name, sub, src, cr=False, pre=""):
+    if not pre and url.startswith("../"):
+        pre = "../"
+        url = url[3:]
+    return f'<a class="card{" cr" if cr else ""}" href="{pre}{url}">{imgtag(src, pre)}<b>{e(name)}</b><small>{e(sub)}</small></a>'
+
+
+def hero_label(h):
+    return HERO_NAME.get(h, "Neutra") if h else "Neutra"
+
+
+def filter_js(selectors):
+    return """<script>
+(function(){const items=[...document.querySelectorAll('[data-f]')];const sel=[...document.querySelectorAll('.filters [data-k]')];
+const q=document.getElementById('fq');function ap(){const t=(q?q.value:'').toLowerCase();let n=0;
+items.forEach(it=>{let ok=!t||it.dataset.n.toLowerCase().includes(t);sel.forEach(s=>{if(s.value&&it.dataset[s.dataset.k]!==s.value)ok=false});it.style.display=ok?'':'none';if(ok)n++});
+const c=document.getElementById('cnt');if(c)c.textContent=n}
+sel.forEach(s=>s.onchange=ap);if(q)q.oninput=ap;ap()})()</script>"""
+
+
+def select(key, label, values):
+    opts = "".join(f'<option value="{e(v)}">{e(v)}</option>' for v in values)
+    return f'<select data-k="{key}"><option value="">{label}</option>{opts}</select>'
+
+
+def wrap_f(inner_tile, **attrs):
+    a = " ".join(f'data-{k}="{e(v)}"' for k, v in attrs.items())
+    return f'<div data-f {a}>{inner_tile}</div>'
+
+
+# -------- cartas
+live_c = {k: v for k, v in cards.items() if v["live"]}
+print(f"Cartas: {len(cards)} (no catálogo do jogo: {len(live_c)})")
+shown_cards = live_c or cards
+for c in shown_cards.values():
+    SEARCH.append((c["name"], "Carta", f"carta/{slug(c['id'])}.html"))
+
+body = ["<h1>Cartas</h1>", f'<p class="mut">{len(shown_cards)} cartas no jogo. <span id="cnt"></span> exibidas.</p>',
+        '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">',
+        select("hero", "Herói", sorted({hero_label(c["hero"]) for c in shown_cards.values()})),
+        select("type", "Tipo", CARD_TYPE), select("rar", "Raridade", RARITY),
+        select("cost", "Custo", sorted({str(c["cost"]) for c in shown_cards.values()}, key=lambda x: (len(x), x))), "</div>",
+        '<div class="grid">']
+for c in sorted(shown_cards.values(), key=lambda c: (hero_label(c["hero"]), c["cost"], c["name"])):
+    sub = f'{hero_label(c["hero"])} · {c["type"]} · {c["cost"]}⚡'
+    body.append(wrap_f(tile(f'carta/{slug(c["id"])}.html', c["name"], sub, c["img"], True), n=c["name"],
+                       hero=hero_label(c["hero"]), type=c["type"], rar=c["rarity"], cost=c["cost"]))
+body.append("</div>")
+body.append(filter_js(None))
+page("cartas.html", "Cartas", "\n".join(body))
+
+for c in shown_cards.values():
+    b = [f'<div class="crumb"><a href="../cartas.html">Cartas</a> › {e(hero_label(c["hero"]))}</div>', f'<h1>{e(c["name"])}</h1>',
+         '<div class="info">', imgtag(c["img"], "../"), '<div style="flex:1;min-width:280px">',
+         '<table>',
+         f'<tr><th>Herói</th><td>{e(hero_label(c["hero"]))}</td></tr>',
+         f'<tr><th>Tipo</th><td>{e(c["type"])}</td></tr><tr><th>Raridade</th><td>{e(c["rarity"])}</td></tr>',
+         f'<tr><th>Custo</th><td>{e(c["cost"])} de Energia' + (f' + {c["blood"]} de Sangue' if c["blood"] else "") + "</td></tr>",
+         f'<tr><th>Alvo</th><td>{e(c["target"])}</td></tr>',
+         f'<tr><th>Efeito</th><td>{e(c["desc"]) or "—"}</td></tr>']
+    b.append("</table>")
+    if c["up"]:
+        nm = c["upname"] or c["name"] + "+"
+        b.append(f'<h2>Normal × Melhorada</h2><table><tr><th></th><th>Normal</th><th class="up">Melhorada</th></tr>'
+                 f'<tr><th>Nome</th><td>{e(c["name"])}</td><td class="up">{e(nm)}</td></tr>'
+                 f'<tr><th>Custo</th><td>{e(c["cost"])}⚡</td><td class="up">{e(c["upcost"])}⚡</td></tr>'
+                 f'<tr><th>Efeito</th><td>{e(c["desc"])}</td><td class="up">{e(c["updesc"])}</td></tr></table>')
+    if c["effects"]:
+        b.append('<h2>Efeitos (dados do motor)</h2><ul>' + "".join(f"<li>{e(x)}</li>" for x in c["effects"]) + "</ul>")
+    if c["sts"]:
+        b.append('<h2>Status envolvidos</h2>' + "".join(
+            f'<a class="tag" href="../status.html#s{i}">{e(status_name(i))}</a>' for i in c["sts"]))
+    b.append(f'<p class="mut">ID: {e(c["id"])}</p></div></div>')
+    rel = [x for x in shown_cards.values() if x["hero"] == c["hero"] and x["type"] == c["type"] and x["id"] != c["id"]]
+    rel = sorted(rel, key=lambda x: (abs(x["cost"] - c["cost"]), x["name"]))[:6]
+    if rel:
+        b.append(f"<h2>Cartas parecidas ({e(hero_label(c['hero']))} · {e(c['type'])})</h2><div class='grid'>")
+        for x in rel:
+            b.append(tile(f'../carta/{slug(x["id"])}.html', x["name"], f'{x["rarity"]} · {x["cost"]}⚡', x["img"], True))
+        b.append("</div>")
+    page(f'carta/{slug(c["id"])}.html', c["name"], "\n".join(b), 1)
+
+# -------- heróis
+body = ["<h1>Heróis</h1>", '<div class="hero">']
+for h in hero_list:
+    body.append(tile(f'heroi/{slug(h["id"])}.html', h["name"], h["title"], h["img"], True))
+    SEARCH.append((h["name"], "Herói", f'heroi/{slug(h["id"])}.html'))
+body.append("</div>")
+page("herois.html", "Heróis", "\n".join(body))
+for h in hero_list:
+    mine = [c for c in shown_cards.values() if c["hero"] == h["id"]]
+    b = [f'<div class="crumb"><a href="../herois.html">Heróis</a></div>', f'<h1>{e(h["name"])}</h1>',
+         f'<p class="mut"><i>{e(h["title"])}</i></p>', '<div class="info">', imgtag(h["img"], "../"),
+         '<div style="flex:1;min-width:280px">', f'<p>{e(h["desc"])}</p><table>',
+         f'<tr><th>Vida máxima</th><td>{e(h["hp"])}</td></tr><tr><th>Energia por turno</th><td>{e(h["energy"])}</td></tr>',
+         f'<tr><th>Cartas na mão</th><td>{e(h["draw"])}</td></tr><tr><th>Ouro inicial</th><td>{e(h["gold"])}</td></tr>']
+    if h["relic"] and h["relic"] in relics:
+        r = relics[h["relic"]]
+        b.append(f'<tr><th>Relíquia inicial</th><td><a href="../reliquia/{slug(r["id"])}.html">{e(r["name"])}</a> — {e(r["desc"])}</td></tr>')
+    b.append("</table></div></div>")
+    if h["deck"]:
+        b.append("<h2>Baralho inicial</h2><div class='grid'>")
+        for cid, n in h["deck"].items():
+            c = cards.get(cid)
+            if c:
+                b.append(tile(f'../carta/{slug(cid)}.html', f'{n}× {c["name"]}', c["type"], c["img"], True))
+        b.append("</div>")
+    b.append(f"<h2>Todas as cartas ({len(mine)})</h2><div class='grid'>")
+    for c in sorted(mine, key=lambda c: (c["cost"], c["name"])):
+        b.append(tile(f'../carta/{slug(c["id"])}.html', c["name"], f'{c["rarity"]} · {c["cost"]}⚡', c["img"], True))
+    b.append("</div>")
+    page(f'heroi/{slug(h["id"])}.html', h["name"], "\n".join(b), 1)
+
+# -------- inimigos
+body = ["<h1>Inimigos e Chefes</h1>", '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">',
+        select("tier", "Tipo", TIER), "</div>", '<div class="grid">']
+for en in sorted(enemies.values(), key=lambda x: (-TIER.index(x["tier"]), x["name"])):
+    body.append(wrap_f(tile(f'inimigo/{slug(en["id"])}.html', en["name"], f'{en["tier"]} · {en["hp"][0]}–{en["hp"][1]} PV', en["img"]),
+                       n=en["name"], tier=en["tier"]))
+    SEARCH.append((en["name"], "Inimigo", f'inimigo/{slug(en["id"])}.html'))
+body.append("</div>")
+body.append(filter_js(None))
+page("inimigos.html", "Inimigos", "\n".join(body))
+enc_by_enemy = defaultdict(list)
+for en_ in encounters:
+    for eid in en_["enemies"]:
+        enc_by_enemy[eid].append(en_)
+for en in enemies.values():
+    b = [f'<div class="crumb"><a href="../inimigos.html">Inimigos</a></div>', f'<h1>{e(en["name"])}</h1>', '<div class="info">',
+         imgtag(en["img"], "../"), '<div style="flex:1;min-width:280px"><table>',
+         f'<tr><th>Tipo</th><td>{e(en["tier"])}</td></tr>',
+         f'<tr><th>Vida</th><td>{en["hp"][0]}–{en["hp"][1]}</td></tr>']
+    if en["traits"]:
+        b.append(f'<tr><th>Traços</th><td>{e(", ".join(en["traits"]))}</td></tr>')
+    b.append("</table></div></div><h2>Ataques e ações</h2><table><tr><th>Ação</th><th>Intenção</th><th>Efeito</th><th>Peso</th><th>Máx. seguidas</th></tr>")
+    for m in en["moves"]:
+        b.append(f'<tr><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
+    b.append("</table>")
+    if enc_by_enemy.get(en["id"]):
+        b.append("<h2>Aparece em</h2><ul>" + "".join(
+            f'<li>Ato {x["act"]}: {e(x["name"])}{" (elite)" if x["elite"] else ""}{" (chefe)" if x["boss"] else ""}</li>'
+            for x in enc_by_enemy[en["id"]]) + "</ul>")
+    page(f'inimigo/{slug(en["id"])}.html', en["name"], "\n".join(b), 1)
+
+# -------- relíquias
+live_r = {k: v for k, v in relics.items() if v["live"]} or relics
+print(f"Relíquias: {len(relics)} (no jogo: {len(live_r)})")
+body = ["<h1>Relíquias</h1>", '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">',
+        select("rar", "Raridade", RELIC_RARITY), '<span class="mut" id="cnt"></span></div>',
+        '<table><tr><th></th><th>Nome</th><th>Raridade</th><th>Efeito</th></tr>']
+for r in sorted(live_r.values(), key=lambda r: (RELIC_RARITY.index(r["rarity"]), r["name"])):
+    body.append(f'<tr data-f data-n="{e(r["name"])}" data-rar="{e(r["rarity"])}"><td style="width:64px">'
+                f'{imgtag(r["img"]).replace("<img", "<img width=56")}</td>'
+                f'<td><a href="reliquia/{slug(r["id"])}.html"><b>{e(r["name"])}</b></a></td><td>{e(r["rarity"])}</td><td>{e(r["desc"])}</td></tr>')
+    SEARCH.append((r["name"], "Relíquia", f'reliquia/{slug(r["id"])}.html'))
+body.append("</table>")
+body.append(filter_js(None))
+page("reliquias.html", "Relíquias", "\n".join(body))
+for r in live_r.values():
+    b = [f'<div class="crumb"><a href="../reliquias.html">Relíquias</a></div>', f'<h1>{e(r["name"])}</h1>', '<div class="info">',
+         imgtag(r["img"], "../"), f'<div><table><tr><th>Raridade</th><td>{e(r["rarity"])}</td></tr><tr><th>Efeito</th><td>{e(r["desc"])}</td></tr></table>'
+         f'<p class="mut">ID: {e(r["id"])}</p></div></div>']
+    owners = [h for h in hero_list if h["relic"] == r["id"]]
+    if owners:
+        b.append("<h2>Relíquia inicial de</h2>" + ", ".join(f'<a href="../heroi/{slug(h["id"])}.html">{e(h["name"])}</a>' for h in owners))
+    same = [x for x in live_r.values() if x["rarity"] == r["rarity"] and x["id"] != r["id"]][:6]
+    if same:
+        b.append(f"<h2>Outras relíquias {e(r['rarity'])}s</h2><div class='grid'>")
+        for x in same:
+            b.append(tile(f'../reliquia/{slug(x["id"])}.html', x["name"], x["rarity"], x["img"]))
+        b.append("</div>")
+    page(f'reliquia/{slug(r["id"])}.html', r["name"], "\n".join(b), 1)
+
+# -------- poções
+live_p = {k: v for k, v in potions.items() if v["live"]} or potions
+body = ["<h1>Poções</h1>", '<table><tr><th></th><th>Nome</th><th>Raridade</th><th>Uso</th><th>Preço</th><th>Efeito</th></tr>']
+for p in sorted(live_p.values(), key=lambda p: (POTION_RARITY.index(p["rarity"]), p["name"])):
+    body.append(f'<tr><td style="width:64px">{imgtag(p["img"]).replace("<img", "<img width=56")}</td><td><b>{e(p["name"])}</b></td>'
+                f'<td>{e(p["rarity"])}</td><td>{e(p["ctx"])}</td><td>{e(p["price"])}</td><td>{e(p["desc"])}</td></tr>')
+    SEARCH.append((p["name"], "Poção", "pocoes.html"))
+body.append("</table>")
+page("pocoes.html", "Poções", "\n".join(body))
+
+# -------- status
+uses_c = defaultdict(list)
+uses_e = defaultdict(set)
+for c in shown_cards.values():
+    for i in c["sts"]:
+        uses_c[i].append(c)
+for en in enemies.values():
+    for m in en["moves"]:
+        for i in m["sts"]:
+            uses_e[i].add(en["id"])
+body = ["<h1>Status e mecânicas</h1><p class='mut'>Efeitos que aparecem sobre heróis e inimigos em combate. Textos iguais aos do tooltip do jogo.</p>"]
+for i, (n, deb, dec, d) in sorted(STATUS.items()):
+    ic = img_by_names("Status_" + ICON[i]) if i in ICON else None
+    body.append(f'<div class="box" id="s{i}"><div class="info" style="gap:14px;flex-wrap:nowrap;align-items:flex-start">'
+                f'<div style="width:64px;flex:none">{imgtag(ic).replace("<img", "<img style=width:64px;max-width:64px;border:0;background:none")}</div><div>'
+                f'<h2 style="margin:0;border:0">{e(n)} <span class="tag {"deb" if deb else "up"}">{"Debuff" if deb else "Buff"}</span>'
+                f'<span class="tag">{"Diminui por turno" if dec else "Permanente"}</span></h2><p>{e(d)}</p>')
+    if uses_c.get(i):
+        cs = sorted(uses_c[i], key=lambda c: c["name"])
+        body.append(f'<p class="mut">Cartas que aplicam ({len(cs)}): ' + ", ".join(
+            f'<a href="carta/{slug(c["id"])}.html">{e(c["name"])}</a>' for c in cs[:14]) + (" …" if len(cs) > 14 else "") + "</p>")
+    if uses_e.get(i):
+        body.append('<p class="mut">Inimigos que aplicam: ' + ", ".join(
+            f'<a href="inimigo/{slug(x)}.html">{e(enemies[x]["name"])}</a>' for x in sorted(uses_e[i])[:14]) + "</p>")
+    body.append("</div></div></div>")
+    SEARCH.append((n, "Status", f"status.html#s{i}"))
+page("status.html", "Status", "\n".join(body))
+
+# -------- eventos
+body = ["<h1>Eventos e lugares místicos</h1>"]
+for ev in events:
+    body.append(f'<div class="box"><h2 style="margin-top:0;border:0">{e(ev["name"])} <span class="tag">{"Lugar místico" if ev["mystic"] else "Evento"}</span></h2>'
+                f'<p>{e(ev["text"])}</p><table><tr><th>Escolha</th><th>Efeito</th><th>Resultado</th></tr>')
+    for c in ev["choices"]:
+        body.append(f'<tr><td><b>{e(c["label"])}</b></td><td>{e(c["desc"])}</td><td class="mut">{e(" / ".join(o for o in c["outcomes"] if o))}</td></tr>')
+    body.append("</table></div>")
+    SEARCH.append((ev["name"], "Evento", "eventos.html"))
+page("eventos.html", "Eventos", "\n".join(body))
+
+# -------- encontros
+body = ["<h1>Encontros</h1><table><tr><th>Ato</th><th>Encontro</th><th>Tipo</th><th>Ouro</th><th>Inimigos</th></tr>"]
+for x in sorted(encounters, key=lambda x: (x["act"] or 0, x["boss"], x["elite"], x["name"] or "")):
+    links = ", ".join(f'<a href="inimigo/{slug(i)}.html">{e(enemies[i]["name"])}</a>' for i in x["enemies"])
+    body.append(f'<tr><td>{e(x["act"])}</td><td>{e(x["name"])}</td><td>{"Chefe" if x["boss"] else "Elite" if x["elite"] else "Comum"}</td><td>{x["gold"]}</td><td>{links or "—"}</td></tr>')
+body.append("</table>")
+page("encontros.html", "Encontros", "\n".join(body))
+
+# -------- atos
+body = ["<h1>Atos</h1>"]
+for a in acts:
+    body.append(f'<div class="box"><h2 style="margin-top:0;border:0">{e(a["name"])}</h2>'
+                f'<p>Caminhos: {e(a["paths"])} · Extensão da rota: {e(a["rmin"])}–{e(a["rmax"])} nós</p></div>')
+    SEARCH.append((a["name"], "Ato", "atos.html"))
+page("atos.html", "Atos", "\n".join(body))
+
+# -------- início
+n_en = len(enemies)
+body = ["<h1>Abyssal Covenant — Wiki</h1>",
+        "<p>Roguelike deckbuilder tático 2D em fantasia sombria cósmica: 3 atos, combate por cartas, relíquias, poções, eventos e chefes. "
+        "Esta wiki lista tudo o que existe no jogo, lido direto dos dados.</p>",
+        '<div class="grid">']
+for lbl, url, n in [("Heróis", "herois.html", len(hero_list)), ("Cartas", "cartas.html", len(shown_cards)),
+                    ("Inimigos", "inimigos.html", n_en), ("Relíquias", "reliquias.html", len(live_r)),
+                    ("Poções", "pocoes.html", len(live_p)), ("Eventos", "eventos.html", len(events)),
+                    ("Encontros", "encontros.html", len(encounters)), ("Status", "status.html", len(STATUS))]:
+    body.append(f'<a class="card" href="{url}"><b style="font-size:20px;color:var(--gold)">{n}</b><br><b>{lbl}</b></a>')
+body.append("</div><h2>Heróis</h2><div class='hero'>")
+for h in hero_list:
+    body.append(tile(f'heroi/{slug(h["id"])}.html', h["name"], h["title"], h["img"], True))
+body.append("</div><h2>Chefes</h2><div class='grid'>")
+for en in enemies.values():
+    if en["tier"] == "Chefe":
+        body.append(tile(f'inimigo/{slug(en["id"])}.html', en["name"], f'{en["hp"][0]}–{en["hp"][1]} PV', en["img"]))
+body.append("</div>")
+page("index.html", "Início", "\n".join(body))
+
+# -------- busca
+(OUT / "search.js").write_text(
+    "const S=" + json.dumps(SEARCH, ensure_ascii=False) + """;
+const q=document.getElementById('q'),r=document.getElementById('res');
+q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();if(t.length<2){r.style.display='none';return}
+const m=S.filter(x=>x[0].toLowerCase().includes(t)).slice(0,25);
+r.innerHTML=m.map(x=>`<a href="${window.PRE}${x[2]}">${x[0]} <small>${x[1]}</small></a>`).join('')||'<a>Nada encontrado</a>';r.style.display='block'});
+document.addEventListener('click',e=>{if(e.target!==q)r.style.display='none'});""", encoding="utf-8")
+
+print(f"Pronto: {OUT / 'index.html'}  ·  imagens: {len(list(IMG.glob('*.webp')))}")

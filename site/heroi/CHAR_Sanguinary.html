@@ -1,0 +1,164 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>O Sanguinário — Abyssal Covenant Wiki</title><style>
+:root{--bg:#0d0b12;--panel:#161220;--panel2:#1d1829;--line:#2f2740;--ink:#e8e2f0;--mut:#9a90ad;--acc:#c0392b;--gold:#d4a84b;--link:#e08a7a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Georgia,'Times New Roman',serif}
+a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
+header{background:linear-gradient(#1b1226,#120d1a);border-bottom:2px solid var(--acc);position:sticky;top:0;z-index:5}
+.top{max-width:1240px;margin:auto;display:flex;gap:18px;align-items:center;padding:10px 18px;flex-wrap:wrap}
+.logo{font-size:21px;letter-spacing:2px;color:var(--gold);font-weight:bold}
+nav{display:flex;gap:14px;flex-wrap:wrap;flex:1}nav a{color:var(--ink);font-size:14px}
+#q{background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:6px 10px;border-radius:6px;width:210px}
+#res{position:absolute;right:18px;top:52px;background:var(--panel);border:1px solid var(--line);border-radius:6px;max-height:60vh;overflow:auto;width:340px;display:none}
+#res a{display:block;padding:6px 10px;border-bottom:1px solid var(--line);color:var(--ink)}#res a small{color:var(--mut)}
+main{max-width:1240px;margin:20px auto;padding:0 18px}
+h1{color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:6px;margin-top:6px}h2{color:var(--gold);margin-top:28px;border-bottom:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:block;color:var(--ink)}
+.card:hover{border-color:var(--acc);text-decoration:none}.card img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0a0810;border-radius:6px}
+.card.cr img{aspect-ratio:3/4}.card b{display:block;margin-top:6px}.card small{color:var(--mut)}
+.noimg{width:100%;aspect-ratio:1/1;background:#0a0810;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:34px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+.info{display:flex;gap:22px;flex-wrap:wrap}.info img{max-width:360px;width:100%;border-radius:8px;background:#0a0810;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--panel2);color:var(--gold)}
+.tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 9px;font-size:12px;margin:0 4px 4px 0;color:var(--mut)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.filters select,.filters input{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+.mut{color:var(--mut)}.up{color:#7fd08a}.deb{color:#e07a7a}.crumb{color:var(--mut);font-size:13px;margin-bottom:4px}
+.hero{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+footer{max-width:1240px;margin:40px auto;padding:0 18px;color:var(--mut);font-size:12px}
+</style></head><body>
+<header><div class="top"><a class="logo" href="../index.html">ABYSSAL COVENANT</a><nav><a href="../index.html">Início</a><a href="../herois.html">Heróis</a><a href="../cartas.html">Cartas</a><a href="../inimigos.html">Inimigos</a><a href="../reliquias.html">Relíquias</a><a href="../pocoes.html">Poções</a><a href="../status.html">Status</a><a href="../eventos.html">Eventos</a><a href="../encontros.html">Encontros</a><a href="../atos.html">Atos</a></nav>
+<input id="q" placeholder="Buscar…" autocomplete="off"></div><div id="res"></div></header>
+<main><div class="crumb"><a href="../herois.html">Heróis</a></div>
+<h1>O Sanguinário</h1>
+<p class="mut"><i>O Vampiro Ancestral</i></p>
+<div class="info">
+<img loading="lazy" src="../img/CHAR_Sanguinary_Duel_54d424e7bc.webp" alt="">
+<div style="flex:1;min-width:280px">
+<p>Aristocrata ritualista que guarda Sangue como uma segunda mana e o gasta em golpes e defesas fortes.</p><table>
+<tr><th>Vida máxima</th><td>75</td></tr><tr><th>Energia por turno</th><td>3</td></tr>
+<tr><th>Cartas na mão</th><td>5</td></tr><tr><th>Ouro inicial</th><td>99</td></tr>
+<tr><th>Relíquia inicial</th><td><a href="../reliquia/REL_AncestralChalice.html">Cálice Ancestral</a> — Começa cada combate com 3 de Sangue.</td></tr>
+</table></div></div>
+<h2>Baralho inicial</h2><div class='grid'>
+<a class="card cr" href="../carta/CRD_Sang_CrimsonFang.html"><img loading="lazy" src="../img/CARD_Art_Lamina_de_Sangria_53288e0aa5.webp" alt=""><b>4× Lâmina de Sangria</b><small>Ataque</small></a>
+<a class="card cr" href="../carta/CRD_Sang_VeilOfMist.html"><img loading="lazy" src="../img/CARD_Art_Veu_Carmesim_b6db2f3b59.webp" alt=""><b>4× Véu Carmesim</b><small>Habilidade</small></a>
+<a class="card cr" href="../carta/CRD_Sang_SiphonBite.html"><img loading="lazy" src="../img/CARD_Art_Puncao_Ritual_b90be115de.webp" alt=""><b>1× Punção Ritual</b><small>Ataque</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodOffering.html"><img loading="lazy" src="../img/CARD_Art_Oferenda_de_Sangue_cbed9926c0.webp" alt=""><b>1× Oferenda de Sangue</b><small>Habilidade</small></a>
+</div>
+<h2>Todas as cartas (113)</h2><div class='grid'>
+<a class="card cr" href="../carta/CRD_Sang_NobleWager.html"><img loading="lazy" src="../img/CARD_Art_Aposta_do_Nobre_83701b1a64.webp" alt=""><b>Aposta do Nobre</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodApotheosis.html"><img loading="lazy" src="../img/CARD_Art_Apoteose_do_Sangue_ca0b9e0cd6.webp" alt=""><b>Apoteose do Sangue</b><small>Rara · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_05.html"><img loading="lazy" src="../img/CARD_Art_Arranhao_061c816eb9.webp" alt=""><b>Arranhão</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_BanhoSangue.html"><img loading="lazy" src="../img/CARD_Art_Banho_de_Sangue_d6bed64bd7.webp" alt=""><b>Banho de Sangue</b><small>Rara · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_CriacaoDesmedida.html"><img loading="lazy" src="../img/CARD_Art_Criacao_Desmedida_eb5a447ce4.webp" alt=""><b>Criação Desmedida</b><small>Rara · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_03.html"><img loading="lazy" src="../img/CARD_Art_Curativo_de_Pano_ad03ed4575.webp" alt=""><b>Curativo de Pano</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_CrimsonEclipse.html"><img loading="lazy" src="../img/CARD_Art_Eclipse_Carmesim_829e00658e.webp" alt=""><b>Eclipse Carmesim</b><small>Rara · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_06.html"><img loading="lazy" src="../img/CARD_Art_Ferida_Aberta_7b4a27be0a.webp" alt=""><b>Ferida Aberta</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_Fervor.html"><img loading="lazy" src="../img/CARD_Art_Fervor_3e0da19111.webp" alt=""><b>Fervor</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_FrenesiPleno.html"><img loading="lazy" src="../img/CARD_Art_Frenesi_Pleno_672a64d6a0.webp" alt=""><b>Frenesi Pleno</b><small>Rara · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_10.html"><img loading="lazy" src="../img/CARD_Art_Folego_Carmesim_b0a0244bf7.webp" alt=""><b>Fôlego Carmesim</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_02.html"><img loading="lazy" src="../img/CARD_Art_Gota_Rapida_8cdd5a0252.webp" alt=""><b>Gota Rápida</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_Gush.html"><img loading="lazy" src="../img/CARD_Art_Jorro_a959777220.webp" alt=""><b>Jorro</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ArterialLance.html"><img loading="lazy" src="../img/CARD_Art_Agulha_de_Safira_b65a00c6df.webp" alt=""><b>Lança Arterial</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_NocturneDrain.html"><img loading="lazy" src="../img/CARD_Art_Libacao_Noturna_489ff2bbab.webp" alt=""><b>Libação Noturna</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodMemory.html"><img loading="lazy" src="../img/CARD_Art_Memoria_do_Sangue_d6c2200c7c.webp" alt=""><b>Memória do Sangue</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_01.html"><img loading="lazy" src="../img/CARD_Art_Picada_93ef2b8b75.webp" alt=""><b>Picada</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_08.html"><img loading="lazy" src="../img/CARD_Art_Pulso_Rapido_8f7cfb085c.webp" alt=""><b>Pulso Rápido</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_SiphonBite.html"><img loading="lazy" src="../img/CARD_Art_Puncao_Ritual_b90be115de.webp" alt=""><b>Punção Ritual</b><small>Inicial · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ScarletPetal.html"><img loading="lazy" src="../img/CARD_Art_Petala_Escarlate_7a6fd895c9.webp" alt=""><b>Pétala Escarlate</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_11.html"><img loading="lazy" src="../img/CARD_Art_Sangria_Relampago_86dab82b1c.webp" alt=""><b>Sangria Relâmpago</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_SangriaCascata.html"><img loading="lazy" src="../img/CARD_Art_Sangria_em_Cascata_bed0268ebe.webp" alt=""><b>Sangria em Cascata</b><small>Rara · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_HeldThirst.html"><img loading="lazy" src="../img/CARD_Art_Sede_Contida_ec08a3e380.webp" alt=""><b>Sede Contida</b><small>Incomum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_04.html"><img loading="lazy" src="../img/CARD_Art_Sede_Subita_f327538c6c.webp" alt=""><b>Sede Súbita</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_07.html"><img loading="lazy" src="../img/CARD_Art_Trocar_o_Sangue_c9ab5831ce.webp" alt=""><b>Trocar o Sangue</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_09.html"><img loading="lazy" src="../img/CARD_Art_Veia_Emprestada_a681a8697a.webp" alt=""><b>Veia Emprestada</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ClotVeil.html"><img loading="lazy" src="../img/CARD_Art_Veu_Coagulado_d0ee218971.webp" alt=""><b>Véu Coagulado</b><small>Comum · 0⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_DyingSun.html"><img loading="lazy" src="../img/CARD_Art_Agonia_do_Sol_5c4c76ea21.webp" alt=""><b>Agonia do Sol</b><small>Rara · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_HiddenVial.html"><img loading="lazy" src="../img/CARD_Art_Ampola_Escondida_6225e20170.webp" alt=""><b>Ampola Escondida</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_G_Sang_12.html"><img loading="lazy" src="../img/CARD_Art_Banho_de_Frenesi_99852dbbb1.webp" alt=""><b>Banho de Frenesi</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_FeastOfAsh.html"><img loading="lazy" src="../img/CARD_Art_Banquete_de_Cinzas_9546bc1bf9.webp" alt=""><b>Banquete de Cinzas</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodCarapace.html"><img loading="lazy" src="../img/CARD_Art_Camara_de_Coagulacao_b7d88124c8.webp" alt=""><b>Carapaça de Sangue</b><small>Rara · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_CarneAberta.html"><img loading="lazy" src="../img/CARD_Art_Carne_Aberta_ff0629abc7.webp" alt=""><b>Carne Aberta</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_Coagulate.html"><img loading="lazy" src="../img/CARD_Art_Coagular_d2284f8f3e.webp" alt=""><b>Coagular</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_AgonyContract.html"><img loading="lazy" src="../img/CARD_Art_Contrato_de_Agonia_7019d750a6.webp" alt=""><b>Contrato de Agonia</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_VeinSlash.html"><img loading="lazy" src="../img/CARD_Art_Corte_de_Veia_a5ec8619fb.webp" alt=""><b>Corte de Veia</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_RedDeluge.html"><img loading="lazy" src="../img/CARD_Art_Diluvio_Rubro_d925555846.webp" alt=""><b>Dilúvio Rubro</b><small>Rara · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodMirror.html"><img loading="lazy" src="../img/CARD_Art_Pacto_da_Ultima_Gota_6a26383249.webp" alt=""><b>Espelho de Sangue</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ChaliceChild.html"><img loading="lazy" src="../img/CARD_Art_Filho_do_Calice_9dfad84611.webp" alt=""><b>Filho do Cálice</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_RedScythe.html"><img loading="lazy" src="../img/CARD_Art_Foice_Rubra_cd87231c93.webp" alt=""><b>Foice Rubra</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_FomeRitmada.html"><img loading="lazy" src="../img/CARD_Art_Fome_Ritmada_d846b5e0c2.webp" alt=""><b>Fome Ritmada</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_FuriaContida.html"><img loading="lazy" src="../img/CARD_Art_Furia_Contida_14c9518927.webp" alt=""><b>Fúria Contida</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_GolpeDesesperado.html"><img loading="lazy" src="../img/CARD_Art_Golpe_Desesperado_64ba44cf79.webp" alt=""><b>Golpe Desesperado</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ThirstingStrike.html"><img loading="lazy" src="../img/CARD_Art_Golpe_Sedento_4b7881d7fa.webp" alt=""><b>Golpe Sedento</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_LineageStrike.html"><img loading="lazy" src="../img/CARD_Art_Golpe_da_Linhagem_f806820e45.webp" alt=""><b>Golpe da Linhagem</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_GotaViva.html"><img loading="lazy" src="../img/CARD_Art_Gota_Viva_4ec78982f7.webp" alt=""><b>Gota Viva</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_LineageHymn.html"><img loading="lazy" src="../img/CARD_Art_Missa_dos_Ausentes_3fa9ac4e38.webp" alt=""><b>Hino da Linhagem</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodOath.html"><img loading="lazy" src="../img/CARD_Art_Juramento_de_Sangria_d351483dbc.webp" alt=""><b>Juramento de Sangria</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_RedLiturgy.html"><img loading="lazy" src="../img/CARD_Art_Liturgia_Vermelha_ca93b57c23.webp" alt=""><b>Liturgia Vermelha</b><small>Rara · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_OpenVeinLiturgy.html"><img loading="lazy" src="../img/CARD_Art_Liturgia_da_Veia_Aberta_18040f1199.webp" alt=""><b>Liturgia da Veia Aberta</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_CrimsonFang.html"><img loading="lazy" src="../img/CARD_Art_Lamina_de_Sangria_53288e0aa5.webp" alt=""><b>Lâmina de Sangria</b><small>Inicial · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ClotMantle.html"><img loading="lazy" src="../img/CARD_Art_Manto_de_Coagulos_595c315ec5.webp" alt=""><b>Manto de Coágulos</b><small>Rara · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_RedTide.html"><img loading="lazy" src="../img/CARD_Art_Mare_Rubra_496fb257d7.webp" alt=""><b>Maré Rubra</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodOffering.html"><img loading="lazy" src="../img/CARD_Art_Oferenda_de_Sangue_cbed9926c0.webp" alt=""><b>Oferenda de Sangue</b><small>Inicial · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_VitalOffering.html"><img loading="lazy" src="../img/CARD_Art_Oferta_Vital_68e5fe1a95.webp" alt=""><b>Oferta Vital</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_OficinaVeias.html"><img loading="lazy" src="../img/CARD_Art_Oficina_de_Veias_448ddfc545.webp" alt=""><b>Oficina de Veias</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_OssosEsculpidos.html"><img loading="lazy" src="../img/CARD_Art_Ossos_Quebrados_aae2948d6e.webp" alt=""><b>Ossos Quebrados</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ScarletPact.html"><img loading="lazy" src="../img/CARD_Art_Pacto_Escarlate_e23e3bd047.webp" alt=""><b>Pacto Escarlate</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ImmortalHunger.html"><img loading="lazy" src="../img/CARD_Art_Pacto_da_Fome_b6b3fb2450.webp" alt=""><b>Pacto da Fome</b><small>Rara · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_HeldPulse.html"><img loading="lazy" src="../img/CARD_Art_Pulso_Carmesim_a8f3fdbd8f.webp" alt=""><b>Pulso Contido</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_SilverPunch.html"><img loading="lazy" src="../img/CARD_Art_Puncao_de_Prata_f72f1627f5.webp" alt=""><b>Punção de Prata</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodTrail.html"><img loading="lazy" src="../img/CARD_Art_Rastro_de_Sangue_4ccd224b7f.webp" alt=""><b>Rastro de Sangue</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_SanguineWard.html"><img loading="lazy" src="../img/CARD_Art_Resguardo_Sanguineo_14a3b35393.webp" alt=""><b>Resguardo Sanguíneo</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_RitualCriacao.html"><img loading="lazy" src="../img/CARD_Art_Ritual_de_Criacao_f94ff60638.webp" alt=""><b>Ritual de Criação</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BladeRose.html"><img loading="lazy" src="../img/CARD_Art_Rosa_de_Laminas_6a66d991e3.webp" alt=""><b>Rosa de Lâminas</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodInMotion.html"><img loading="lazy" src="../img/CARD_Art_Sangue_em_Movimento_aea19a92eb.webp" alt=""><b>Sangue em Movimento</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_CeremonialCut.html"><img loading="lazy" src="../img/CARD_Art_Talho_Cerimonial_286862b967.webp" alt=""><b>Talho Cerimonial</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ScarletChalice.html"><img loading="lazy" src="../img/CARD_Art_Taca_Escarlate_5b9ab60f99.webp" alt=""><b>Taça Escarlate</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_Transbordo.html"><img loading="lazy" src="../img/CARD_Art_Transbordo_b16b0721f2.webp" alt=""><b>Transbordo</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_RavenousSwipe.html"><img loading="lazy" src="../img/CARD_Art_Varredura_Cerimonial_1213a8e896.webp" alt=""><b>Varredura Cerimonial</b><small>Comum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ExposedVeins.html"><img loading="lazy" src="../img/CARD_Art_Veias_Expostas_55ac3cf8c7.webp" alt=""><b>Veias Expostas</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_CrimsonVigil.html"><img loading="lazy" src="../img/CARD_Art_Vigilia_Carmesim_6e2b8369f5.webp" alt=""><b>Vigília Carmesim</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_VowOfFlesh.html"><img loading="lazy" src="../img/CARD_Art_Voto_da_Carne_0d06a6f442.webp" alt=""><b>Voto da Carne</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_VeilOfMist.html"><img loading="lazy" src="../img/CARD_Art_Veu_Carmesim_b6db2f3b59.webp" alt=""><b>Véu Carmesim</b><small>Inicial · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_ExtaseDor.html"><img loading="lazy" src="../img/CARD_Art_Extase_da_Dor_e0850f699e.webp" alt=""><b>Êxtase da Dor</b><small>Incomum · 1⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_AltarFuria.html"><img loading="lazy" src="../img/CARD_Art_Altar_da_Furia_cbd7004f12.webp" alt=""><b>Altar da Fúria</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_VampiricAscension.html"><img loading="lazy" src="../img/CARD_Art_Apoteose_Carmesim_3859b1c946.webp" alt=""><b>Apoteose Carmesim</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_ChicoteVermelho.html"><img loading="lazy" src="../img/CARD_Art_Chicote_Vermelho_7c2c086c09.webp" alt=""><b>Chicote Vermelho</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_ChuvaAgulhas.html"><img loading="lazy" src="../img/CARD_Art_Chuva_de_Agulhas_a500c33b0f.webp" alt=""><b>Chuva de Agulhas</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_CicatrizOrgulhosa.html"><img loading="lazy" src="../img/CARD_Art_Cicatriz_Orgulhosa_0579907957.webp" alt=""><b>Cicatriz Orgulhosa</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_CoracaoCascata.html"><img loading="lazy" src="../img/CARD_Art_Coracao_em_Cascata_1610fef6be.webp" alt=""><b>Coração em Cascata</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_CaliceVazante.html"><img loading="lazy" src="../img/CARD_Art_Calice_Vazante_050e08216b.webp" alt=""><b>Cálice Vazante</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_CamaraGestacao.html"><img loading="lazy" src="../img/CARD_Art_Camara_de_Gestacao_6a604dbbb3.webp" alt=""><b>Câmara de Gestação</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_DenteDente.html"><img loading="lazy" src="../img/CARD_Art_Dente_por_Dente_8d9bef2481.webp" alt=""><b>Dente por Dente</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_Tear.html"><img loading="lazy" src="../img/CARD_Art_Dilacerar_9733783ae4.webp" alt=""><b>Dilacerar</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_EcoLinhagem.html"><img loading="lazy" src="../img/CARD_Art_Eco_da_Linhagem_6796b3de55.webp" alt=""><b>Eco da Linhagem</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_Exsanguinate.html"><img loading="lazy" src="../img/CARD_Art_Exsanguinar_8890a14b3f.webp" alt=""><b>Exsanguinar</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_EternalFount.html"><img loading="lazy" src="../img/CARD_Art_Fonte_Eterna_80a67f3326.webp" alt=""><b>Fonte Eterna</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_IraCondenado.html"><img loading="lazy" src="../img/CARD_Art_Ira_do_Condenado_26042afd2a.webp" alt=""><b>Ira do Condenado</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_LaminaGemea.html"><img loading="lazy" src="../img/CARD_Art_Lamina_Gemea_a70211a9af.webp" alt=""><b>Lâmina Gêmea</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_MoldarCarne.html"><img loading="lazy" src="../img/CARD_Art_Moldar_a_Carne_7a4255197e.webp" alt=""><b>Moldar a Carne</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_MoldarCaos.html"><img loading="lazy" src="../img/CARD_Art_Moldar_o_Caos_1099e9f06a.webp" alt=""><b>Moldar o Caos</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_OfertaFeridas.html"><img loading="lazy" src="../img/CARD_Art_Oferta_de_Feridas_9004d57d3c.webp" alt=""><b>Oferta de Feridas</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_OfertorioVivo.html"><img loading="lazy" src="../img/CARD_Art_Ofertorio_Vivo_9892bda15e.webp" alt=""><b>Ofertório Vivo</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_PactoMare.html"><img loading="lazy" src="../img/CARD_Art_Pacto_de_Mare_1e2df66efe.webp" alt=""><b>Pacto de Maré</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ArterialSurge.html"><img loading="lazy" src="../img/CARD_Art_Pulso_Arterial_002283d9c8.webp" alt=""><b>Pulso Arterial</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_PulsoEstertor.html"><img loading="lazy" src="../img/CARD_Art_Pulso_de_Estertor_a1bf00419a.webp" alt=""><b>Pulso de Estertor</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodFrenzyRite.html"><img loading="lazy" src="../img/CARD_Art_Rito_do_Frenesi_a69c5e3d21.webp" alt=""><b>Rito do Frenesi</b><small>Incomum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_SangriaContinua.html"><img loading="lazy" src="../img/CARD_Art_Sangria_Continua_5b0fdb0489.webp" alt=""><b>Sangria Contínua</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_SevenWounds.html"><img loading="lazy" src="../img/CARD_Art_Sete_Feridas_73eb04d948.webp" alt=""><b>Sete Feridas</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_SudarioChagas.html"><img loading="lazy" src="../img/CARD_Art_Sudario_de_Chagas_5c750c80a8.webp" alt=""><b>Sudário de Chagas</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_CrimsonClaw.html"><img loading="lazy" src="../img/CARD_Art_Talho_Carmesim_e64b860782.webp" alt=""><b>Talho Carmesim</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_DarkTransfusion.html"><img loading="lazy" src="../img/CARD_Art_Transfusao_Sombria_77b02c3613.webp" alt=""><b>Transfusão Sombria</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_ArteryWaltz.html"><img loading="lazy" src="../img/CARD_Art_Valsa_da_Arteria_21ae713cc1.webp" alt=""><b>Valsa da Artéria</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_EndlessVein.html"><img loading="lazy" src="../img/CARD_Art_Fio_de_Transfusao_989ada7ba8.webp" alt=""><b>Veia Infinita</b><small>Rara · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_VenenoCorte.html"><img loading="lazy" src="../img/CARD_Art_Veneno_de_Corte_ba33ab3393.webp" alt=""><b>Veneno de Corte</b><small>Comum · 2⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_BanqueteArquivos.html"><img loading="lazy" src="../img/CARD_Art_Banquete_de_Arquivos_e02c7cbb47.webp" alt=""><b>Banquete de Arquivos</b><small>Rara · 3⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_BloodFeast.html"><img loading="lazy" src="../img/CARD_Art_Banquete_de_Sangue_b3fba958da.webp" alt=""><b>Banquete de Sangue</b><small>Incomum · 3⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_ClimaxRubro.html"><img loading="lazy" src="../img/CARD_Art_Climax_Rubro_add13d5014.webp" alt=""><b>Clímax Rubro</b><small>Rara · 3⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_DancaFacas.html"><img loading="lazy" src="../img/CARD_Art_Danca_de_Facas_feb969c550.webp" alt=""><b>Dança de Facas</b><small>Comum · 3⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_ForjaEscarlate.html"><img loading="lazy" src="../img/CARD_Art_Forja_Escarlate_ddcb4cff4a.webp" alt=""><b>Forja Escarlate</b><small>Incomum · 3⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_VendavalRubro.html"><img loading="lazy" src="../img/CARD_Art_Vendaval_Rubro_ea945c8a42.webp" alt=""><b>Vendaval Rubro</b><small>Incomum · 3⚡</small></a>
+<a class="card cr" href="../carta/CRD_Sang_N_VentreCinzas.html"><img loading="lazy" src="../img/CARD_Art_Ventre_de_Cinzas_6cfe7d4209.webp" alt=""><b>Ventre de Cinzas</b><small>Comum · 3⚡</small></a>
+</div></main>
+<footer>Wiki gerada automaticamente a partir dos dados do jogo (<code>build_wiki.py</code>). Não edite à mão: rode o script de novo.</footer>
+<script>window.PRE="../";</script><script src="../search.js"></script></body></html>

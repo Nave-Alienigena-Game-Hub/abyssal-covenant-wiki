@@ -261,6 +261,52 @@ def clean_text(s):
     return s.replace("\n", " ").strip()
 
 
+# ---------------------------------------------------------------- dificuldade (lida de DifficultyRules.cs)
+def load_difficulty():
+    f = ASSETS / "_Project" / "Scripts" / "Progression" / "DifficultyRules.cs"
+    txt = f.read_text(encoding="utf-8", errors="replace")
+    lv = re.findall(r'\("([^"]+)",\s*"([^"]+)"\)', txt.split("Levels =")[1].split("};")[0])
+    hp = re.search(r"EnemyHpPercent\(int level\) => level >= (\d+) \? (\d+)", txt)
+    dm = re.search(r"EnemyDamagePercent\(int level\) => level >= (\d+) \? (\d+)", txt)
+    return lv, (int(hp[1]), int(hp[2])), (int(dm[1]), int(dm[2]))
+
+
+try:
+    LEVELS, (HP_FROM, HP_PCT), (DMG_FROM, DMG_PCT) = load_difficulty()
+except Exception as ex:  # noqa
+    print("  aviso: não li DifficultyRules.cs:", ex)
+    LEVELS, (HP_FROM, HP_PCT), (DMG_FROM, DMG_PCT) = [], (99, 100), (99, 100)
+
+
+def ceil_pct(v, pct):
+    return v if pct == 100 else (v * pct + 99) // 100
+
+
+def hp_at(v, lvl):
+    # ApplyDifficulty: soma ceil(PV * (pct-100)/100) ao PV máximo
+    return v + (v * (HP_PCT - 100) + 99) // 100 if lvl >= HP_FROM and HP_PCT > 100 else v
+
+
+def dmg_at(v, lvl):
+    return ceil_pct(v, DMG_PCT) if lvl >= DMG_FROM else v
+
+
+def hits_of(lst, refs):
+    out = []
+    for x in lst or []:
+        r = refs.get((x or {}).get("rid"))
+        if not r:
+            continue
+        d = r.get("data") or {}
+        c = r["type"]["class"]
+        if c == "DealDamageEffect":
+            out.append(int(d.get("baseDamage", 0)))
+        elif c == "RepeatEffect":
+            inner = hits_of(d.get("nestedEffects"), refs)
+            out += inner * int(d.get("repeatCount", 1))
+    return out
+
+
 # ---------------------------------------------------------------- collect
 def collect(folder):
     out = []
@@ -366,7 +412,7 @@ for d in enemies_raw:
             name=m.get("moveName") or m.get("moveId"), intent=INTENT[min(m.get("intentType", 6), 6)],
             weight=m.get("weight", 0), maxc=m.get("maxConsecutiveUses", 0),
             effects=(_seen.clear(), describe_effects(m.get("effects"), d["_refs"]))[1],
-            sts=sorted(_seen),
+            sts=sorted(_seen), hits=hits_of(m.get("effects"), d["_refs"]),
         ))
     enemies[eid] = dict(
         id=eid, name=d.get("enemyName") or eid, tier=TIER[min(d.get("tier", 0), 2)],
@@ -457,7 +503,7 @@ footer{max-width:1240px;margin:40px auto;padding:0 18px;color:var(--mut);font-si
 
 NAV = [("index.html", "Início"), ("herois.html", "Heróis"), ("cartas.html", "Cartas"), ("inimigos.html", "Inimigos"),
        ("reliquias.html", "Relíquias"), ("pocoes.html", "Poções"), ("status.html", "Status"),
-       ("eventos.html", "Eventos"), ("encontros.html", "Encontros"), ("atos.html", "Atos")]
+       ("dificuldade.html", "Dificuldade"), ("eventos.html", "Eventos"), ("encontros.html", "Encontros"), ("atos.html", "Atos")]
 
 SEARCH = []  # (nome, tipo, url)
 
@@ -623,6 +669,21 @@ for en in enemies.values():
     for m in en["moves"]:
         b.append(f'<tr><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
     b.append("</table>")
+    if LEVELS:
+        b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho. Valores vêm das regras do jogo (PV +10% a partir do nível "
+                 f"{HP_FROM}, dano +10% a partir do nível {DMG_FROM}, arredondados para cima). Não inclui Força, Vulnerável e outros modificadores em combate.</p>")
+        atk = [m for m in en["moves"] if m["hits"]]
+        b.append("<table><tr><th>Nível</th><th>Regra nova</th><th>PV</th>" + "".join(f"<th>{e(m['name'])}</th>" for m in atk) + "</tr>")
+        for lvl in range(len(LEVELS)):
+            lo, hi = hp_at(en["hp"][0], lvl), hp_at(en["hp"][1], lvl)
+            changed = lvl in (0, HP_FROM, DMG_FROM) or lvl == len(LEVELS) - 1
+            cells = ""
+            for m in atk:
+                hs = [dmg_at(h, lvl) for h in m["hits"]]
+                cells += f"<td>{hs[0]}×{len(hs)}</td>" if len(hs) > 1 and len(set(hs)) == 1 else f"<td>{' + '.join(map(str, hs))}</td>"
+            hp_txt = f"{lo}" if lo == hi else f"{lo}–{hi}"
+            b.append(f'<tr{" style=background:var(--panel2)" if changed else ""}><td><b>{lvl}</b> {e(LEVELS[lvl][0])}</td><td class="mut">{e(LEVELS[lvl][1])}</td><td>{hp_txt}</td>{cells}</tr>')
+        b.append("</table>")
     if enc_by_enemy.get(en["id"]):
         b.append("<h2>Aparece em</h2><ul>" + "".join(
             f'<li>Ato {x["act"]}: {e(x["name"])}{" (elite)" if x["elite"] else ""}{" (chefe)" if x["boss"] else ""}</li>'
@@ -695,6 +756,21 @@ for i, (n, deb, dec, d) in sorted(STATUS.items()):
     body.append("</div></div></div>")
     SEARCH.append((n, "Status", f"status.html#s{i}"))
 page("status.html", "Status", "\n".join(body))
+
+# -------- dificuldade
+if LEVELS:
+    body = ["<h1>Dificuldade</h1><p class='mut'>Os 10 níveis são cumulativos: o nível 4 vale 1 + 2 + 3 + 4. Cada herói abre o próximo ao vencer no nível mais alto que já abriu. "
+            "Texto igual ao das regras do jogo.</p>", "<table><tr><th>Nível</th><th>Nome</th><th>Regra</th><th>Inimigos</th></tr>"]
+    for i, (n, r) in enumerate(LEVELS):
+        eff = []
+        if i >= HP_FROM and HP_PCT > 100:
+            eff.append(f"PV ×{HP_PCT/100:g}")
+        if i >= DMG_FROM and DMG_PCT > 100:
+            eff.append(f"dano ×{DMG_PCT/100:g}")
+        body.append(f"<tr><td><b>{i}</b></td><td>{e(n)}</td><td>{e(r)}</td><td>{e(', '.join(eff)) or '—'}</td></tr>")
+    body.append("</table><p class='mut'>Nos inimigos, o PV a mais e o dano são arredondados para cima. A tabela de cada inimigo e chefe mostra os valores nível a nível.</p>")
+    page("dificuldade.html", "Dificuldade", "\n".join(body))
+    SEARCH.append(("Dificuldade", "Página", "dificuldade.html"))
 
 # -------- eventos
 body = ["<h1>Eventos e lugares místicos</h1>"]

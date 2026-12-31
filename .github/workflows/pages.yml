@@ -1,8 +1,11 @@
-name: Deploy wiki
+name: Gerar e publicar a wiki
 on:
+  schedule:
+    - cron: "0 */6 * * *"   # de 6 em 6 horas (UTC)
+  workflow_dispatch:
   push:
     branches: [main]
-  workflow_dispatch:
+    paths: ["build_wiki.py", ".github/workflows/pages.yml"]
 permissions:
   contents: read
   pages: write
@@ -13,11 +16,38 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      # Repo do jogo é privado: precisa do segredo GAME_READ_TOKEN (token só de leitura).
+      - name: Baixar só os dados e a arte do jogo
+        uses: actions/checkout@v4
+        with:
+          repository: Nave-Alienigena-Game-Hub/abyssal-covenant
+          token: ${{ secrets.GAME_READ_TOKEN }}
+          ref: main
+          path: game
+          filter: blob:none
+          sparse-checkout: |
+            /Assets/_Project/Data/
+            /Assets/_Project/Art/
+            /Assets/_Project/Resources/UI/
+            /Assets/_Project/Resources/RunContentCatalog.asset
+            /Assets/_Project/Resources/RunContentCatalog.asset.meta
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml pillow
+
+      - name: Gerar a wiki
+        run: python build_wiki.py game
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

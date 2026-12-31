@@ -5,4 +5,4 @@ Wiki estática gerada dos dados do jogo (cartas, heróis, inimigos, relíquias, 
     pip install pyyaml pillow
     python build_wiki.py "C:\caminho\abyssal-covenant"
 
-Sem argumento, usa `../abyssal-covenant`. Abra `site/index.html` (não precisa de servidor). Leva ~2 min.
+Sem argumento, usa `../abyssal-covenant`. O site é gerado e publicado automaticamente (GitHub Actions, a cada 6 h e sob demanda). Para ver local: `python build_wiki.py` e abra `site/index.html`.

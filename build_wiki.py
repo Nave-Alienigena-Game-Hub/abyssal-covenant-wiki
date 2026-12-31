@@ -274,7 +274,7 @@ def collect(folder):
 
 FONTS = ASSETS / "_Project" / "Resources" / "Fonts"
 (OUT / "fonts").mkdir(parents=True, exist_ok=True)
-for f in ("RedHatDisplay-500.ttf", "LICENSE-RedHatDisplay-500.txt"):
+for f in ("RedHatDisplay-500.ttf", "LICENSE-RedHatDisplay-500.txt", "AbyssalTitulo-Bold.ttf", "OFL-AbyssalTitulo.txt"):
     if (FONTS / f).exists():
         shutil.copy(FONTS / f, OUT / "fonts" / f)
     else:
@@ -427,6 +427,8 @@ for d in heroes:
 # ---------------------------------------------------------------- html
 CSS = """
 @font-face{font-family:'Red Hat Display';src:url('fonts/RedHatDisplay-500.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Almendra';src:url('fonts/AbyssalTitulo-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+h1,h2,.logo,.card b{font-family:'Almendra','Red Hat Display',serif;font-weight:700}
 :root{--bg:#0d0b12;--panel:#161220;--panel2:#1d1829;--line:#2f2740;--ink:#e8e2f0;--mut:#9a90ad;--acc:#c0392b;--gold:#d4a84b;--link:#e08a7a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Red Hat Display',system-ui,sans-serif;font-weight:500}
 a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}

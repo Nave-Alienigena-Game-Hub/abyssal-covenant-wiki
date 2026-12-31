@@ -684,7 +684,7 @@ for en in enemies.values():
         b.append(f'<tr><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
     b.append("</table>")
     if LEVELS:
-        b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho, calculado com as regras e o economia.json do jogo (PV e dano a mais arredondados para cima). Não inclui) Força, Vulnerável e outros modificadores em combate.</p>")
+        b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho, calculado com as regras e o economia.json do jogo (PV e dano a mais arredondados para cima). Não inclui Força, Vulnerável e outros modificadores em combate.</p>")
         atk = [m for m in en["moves"] if m["hits"]]
         b.append("<table><tr><th>Nível</th><th>Regra nova</th><th>PV</th>" + "".join(f"<th>{e(m['name'])}</th>" for m in atk) + "</tr>")
         for lvl in range(len(LEVELS)):

@@ -242,11 +242,96 @@ def describe_effect(rid, refs, depth=0):
         inner = [describe_effect(x["rid"], refs, depth + 1) for x in d.get("nestedEffects") or []]
         inner = [i for i in inner if i]
         return f"{d.get('repeatCount')}× ({'; '.join(inner)})"
+    if cls == "SummonEnemyEffect":
+        a = asset_by_guid(ref_guid(d.get("enemyToSummon")) or "")
+        extra = " (só se estiver sozinho)" if d.get("onlyWhenAlone") else ""
+        hp = f", com {d.get('hpOverride')} de vida" if d.get("hpOverride") else ""
+        return f"Invoca {d.get('count', 1)}× {a.get('enemyName') if a else 'um aliado'}{hp}, máx. {d.get('maxAliveEnemies')} inimigos vivos{extra}"
+    if cls == "ModifyHpEffect":
+        v = d.get("hpDelta", 0)
+        return f"{'Recupera' if v > 0 else 'Perde'} {abs(v)} de vida" + (" (em si)" if d.get("applyToSelf") else "")
+    if cls == "AddCardToPileEffect":
+        a = asset_by_guid(ref_guid(d.get("cardToAdd")) or "")
+        pile = ["no baralho de compra", "na mão", "no descarte", "no exílio"][min(int(d.get("targetPile", 2)), 3)]
+        return f"Adiciona {d.get('count', 1)}× {a.get('title') if a else 'uma carta'} {pile} do jogador"
+    if cls == "LifestealDamageEffect":
+        return f"Causa {d.get('baseDamage')} de dano e cura {d.get('lifestealPercent')}% do dano causado"
+    if cls == "TaxCardTypeEffect":
+        return f"Cartas de {CARD_TYPE[min(int(d.get('cardType', 0)), 4)]} custam +{d.get('extraCost')} de Energia"
     if cls == "HealEffect":
         return f"Cura {d.get('amount', d.get('healAmount', ''))}"
     words = re.sub(r"(?<!^)(?=[A-Z])", " ", cls.replace("Effect", "")).strip()
     nums = [f"{k}={v}" for k, v in d.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
     return words + (f" ({', '.join(nums[:3])})" if nums else "")
+
+
+def describe_trait(rid, refs, moves=None):
+    """Traço/condição do inimigo -> (nome, texto em português). Números vêm do asset."""
+    r = refs.get(rid)
+    if not r:
+        return None
+    c = r["type"]["class"]
+    d = r.get("data") or {}
+    name = d.get("traitName") or c
+    g = d.get
+    if c == "StartCombatBuffTrait":
+        parts = []
+        if g("startingBlock"):
+            parts.append(f"{g('startingBlock')} de Proteção")
+        if g("applyStatus") and g("statusStacks"):
+            parts.append(f"{g('statusStacks')} de {status_name(g('statusType', -1))}")
+        t = "Começa o combate com " + (" e ".join(parts) if parts else "um bônus") + "."
+    elif c == "FirstHitDamageReductionTrait":
+        t = f"O primeiro golpe que recebe em cada turno causa {g('flatReduction')} a menos de dano."
+    elif c == "UntouchedResonanceTrait":
+        gain = []
+        if g("blockAmount"):
+            gain.append(f"{g('blockAmount')} de Proteção")
+        if g("strengthAmount"):
+            gain.append(f"{g('strengthAmount')} de Força")
+        t = (f"A partir do turno {g('minimumTurnNumber', 2)}, se não tomou dano desde o turno anterior, ganha "
+             + (" e ".join(gain) or "um bônus") + " no início do turno.")
+    elif c == "HpThresholdPhaseTrait":
+        gain = []
+        if g("cleanseDebuffs"):
+            gain.append("remove todos os debuffs")
+        if g("blockGain"):
+            gain.append(f"ganha {g('blockGain')} de Proteção")
+        if g("strengthGain"):
+            gain.append(f"ganha {g('strengthGain')} de Força")
+        t = f"Fase 2: ao chegar a {g('hpPercentThreshold')}% da vida (uma vez), " + ", ".join(gain) + "."
+    elif c == "OnDeathEffectTrait":
+        fx = [describe_effect(x["rid"], refs) for x in g("effects") or []]
+        t = "Ao morrer: " + "; ".join(f for f in fx if f) + " (nos jogadores)."
+    elif c == "HiveLinkTrait":
+        t = (f"Com outro aliado vivo, recebe {g('damageReductionPercent')}% menos dano de ataque. "
+             f"Quando um aliado morre, perde {g('recoilDamageOnAllyDeath')} de vida.")
+    elif c == "SeasonalShiftTrait":
+        n = g("turnsPerStance", 2)
+        t = (f"Alterna de postura a cada {n} turnos. Caça: ganha {g('huntStrength')} de Força por turno. "
+             f"Casca: ganha {g('barkBlock')} de Proteção, {g('barkThorns')} de Espinhos e cura {g('barkHeal')} por turno.")
+    elif c == "ChargeInterruptTrait":
+        nm = {m.get("moveId"): m.get("moveName") for m in moves or []}
+        t = (f"O golpe carregado ({nm.get(g('chargedMoveId'), g('chargedMoveId'))}) é interrompido se perder {g('hpToInterrupt')} de vida ou mais "
+             f"no mesmo turno dos jogadores; aí ele troca para {nm.get(g('fallbackMoveId'), g('fallbackMoveId'))}.")
+    elif c == "CarapaceWaterTrait":
+        t = ("Passou do limite de dano por jogador no turno, ela derrama água: fica mais forte e cada jogador recebe um Gole. "
+             "O ar corrói todos enquanto ela vive. No último derramamento ela seca e muda de forma furiosa. "
+             "Não morre antes de a forma furiosa aparecer.")
+    elif c == "CisternRiteTrait":
+        t = ("Carga do Rito: o Rito é anunciado com um turno de antecedência e cresce com a Carga dos Reservatórios vivos. "
+             "Ganha Proteção por Reservatório, faz um Sacrifício na metade da vida e, desesperada, alterna a rajada com golpes comuns. "
+             "Se ela morre, os Reservatórios se rompem e a luta acaba.")
+    elif c == "CisternReservoirTrait":
+        t = "Ligado à Matriarca: dá Carga e Proteção a ela enquanto vivo. Drenado, fica no lugar sem agir."
+    elif c == "LanternNightTrait":
+        t = ("Alterna Dia (intenção visível) e Noite (intenção escondida), cada lado em ordem fixa. "
+             "Abaixo de metade da vida, o golpe noturno fica mais forte.")
+    elif c == "PuppeteerThreadTrait":
+        t = "Regras do Fio: prende cartas da mão dos jogadores e ganha Força conforme os fios que puxa."
+    else:
+        t = ""
+    return name, t
 
 
 def describe_effects(lst, refs):
@@ -467,13 +552,14 @@ for d in enemies_raw:
             name=m.get("moveName") or m.get("moveId"), intent=INTENT[min(m.get("intentType", 6), 6)],
             weight=m.get("weight", 0), maxc=m.get("maxConsecutiveUses", 0),
             effects=(_seen.clear(), describe_effects(m.get("effects"), d["_refs"]))[1],
-            sts=sorted(_seen), hits=hits_of(m.get("effects"), d["_refs"]),
+            scripted=bool(m.get("scripted")), sts=sorted(_seen), hits=hits_of(m.get("effects"), d["_refs"]),
         ))
     enemies[eid] = dict(
         id=eid, name=d.get("enemyName") or eid, tier=TIER[min(d.get("tier", 0), 2)],
         hp=(d.get("minHp"), d.get("maxHp")), moves=moves, guid=guid_of_path.get(d["_path"]),
         img=img_from_ref(d.get("sprite")) or img_by_names(eid, eid + "_Sprite"),
-        traits=[str(t) for t in d.get("traits") or []],
+        traits=[x for x in (describe_trait(t.get("rid"), d["_refs"], d.get("moves")) for t in d.get("traits") or []) if x],
+        cyclic=d.get("aiPatternMode") == 1,
     )
 ENEMY_BY_GUID = {e["guid"]: e for e in enemies.values()}
 
@@ -718,11 +804,22 @@ for en in enemies.values():
          imgtag(en["img"], "../"), '<div style="flex:1;min-width:280px"><table>',
          f'<tr><th>Tipo</th><td>{e(en["tier"])}</td></tr>',
          f'<tr><th>Vida</th><td>{en["hp"][0]}–{en["hp"][1]}</td></tr>']
+    b.append(f'<tr><th>Padrão de ação</th><td>{"Ordem fixa (repete em ciclo)" if en["cyclic"] else "Sorteio pelo peso de cada ação"}</td></tr>')
+    b.append("</table></div></div>")
     if en["traits"]:
-        b.append(f'<tr><th>Traços</th><td>{e(", ".join(en["traits"]))}</td></tr>')
-    b.append("</table></div></div><h2>Ataques e ações</h2><table><tr><th>Ação</th><th>Intenção</th><th>Efeito</th><th>Peso</th><th>Máx. seguidas</th></tr>")
-    for m in en["moves"]:
-        b.append(f'<tr><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
+        b.append("<h2>Condições e habilidades</h2><div class='box'>")
+        for nm, tx in en["traits"]:
+            b.append(f"<p><b>{e(nm)}</b><br><span class='mut'>{e(tx) or 'Regra própria deste inimigo (veja o código do jogo).'}</span></p>")
+        b.append("</div>")
+    if en["cyclic"]:
+        b.append("<h2>Ataques e ações (na ordem)</h2><table><tr><th>#</th><th>Ação</th><th>Intenção</th><th>Efeito</th></tr>")
+        for i, m in enumerate(en["moves"], 1):
+            b.append(f'<tr><td>{i}</td><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td></tr>')
+    else:
+        b.append("<h2>Ataques e ações</h2><table><tr><th>Ação</th><th>Intenção</th><th>Efeito</th><th>Peso</th><th>Máx. seguidas</th></tr>")
+        for m in en["moves"]:
+            tag = ' <span class="tag">só por regra do chefe</span>' if m["scripted"] else ""
+            b.append(f'<tr><td><b>{e(m["name"])}</b>{tag}</td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
     b.append("</table>")
     if LEVELS:
         b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho, calculado com as regras e o economia.json do jogo (PV e dano a mais arredondados para cima). Não inclui Força, Vulnerável e outros modificadores em combate.</p>")

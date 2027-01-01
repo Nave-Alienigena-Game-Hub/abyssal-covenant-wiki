@@ -689,7 +689,7 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);pad
 .gc .ds{display:flex;align-items:center;justify-content:center;text-align:center;color:#ddd;line-height:1.22;overflow:hidden}.gc .ds i{font-style:normal;color:#d8a548}.gc .ds b{color:#fff;font-weight:700;text-decoration:underline dotted}
 .gc img.orb{left:-6.7%;top:-4.8%;width:23.3%;height:16.7%;object-fit:contain}
 .gc .cn{left:-6.7%;top:-4.8%;width:23.3%;height:16.7%;display:flex;align-items:center;justify-content:center;font-family:'Almendra','Red Hat Display',serif;font-weight:700;font-size:10.5cqw;color:var(--cc);-webkit-text-stroke:1.2px #0d0706;paint-order:stroke fill}
-.gc img.bo{left:-13.8%;top:5.7%;width:20.3%;height:14.6%;object-fit:contain}.gc .bl{left:-13.8%;top:8.6%;width:20.3%;height:6%;display:flex;align-items:center;justify-content:center;font-family:"Almendra",serif;font-weight:700;font-size:9.5cqw;color:#fff;-webkit-text-stroke:1px #200}
+.gc img.bo{left:-13.8%;top:5.7%;width:20.3%;height:14.6%;object-fit:contain}.gc .bl{left:-13.8%;top:10.4%;width:20.3%;height:8.8%;display:flex;align-items:center;justify-content:center;font-family:'Almendra','Red Hat Display',serif;font-weight:700;font-size:8cqw;line-height:1;color:#fff;text-shadow:0 0 3px #300,0 1px 2px #300;z-index:3}
 .gc img.gem{left:50%;width:7.5%;height:4.5%;transform:translate(-50%,-50%);object-fit:contain;filter:brightness(.8)}.gc img.gem.rare{filter:brightness(.8) drop-shadow(0 0 6px rgba(255,224,80,.85))}
 
 .ctile{display:block;color:var(--ink);text-align:center}.ctile:hover{text-decoration:none}.ctile small{display:block;color:var(--mut);margin-top:6px}

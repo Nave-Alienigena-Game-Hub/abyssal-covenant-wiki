@@ -499,7 +499,7 @@ def collect(folder):
 
 FONTS = ASSETS / "_Project" / "Resources" / "Fonts"
 (OUT / "fonts").mkdir(parents=True, exist_ok=True)
-for f in ("RedHatDisplay-500.ttf", "LICENSE-RedHatDisplay-500.txt"):
+for f in ("RedHatDisplay-500.ttf", "LICENSE-RedHatDisplay-500.txt", "AbyssalTitulo-Bold.ttf", "OFL-AbyssalTitulo.txt"):
     if (FONTS / f).exists():
         shutil.copy(FONTS / f, OUT / "fonts" / f)
     else:
@@ -550,6 +550,7 @@ for d in cards_raw:
         upcost=d.get("upgradedEnergyCost", d.get("energyCost", 0)),
         img=art, live=(g in live_cards) if live_cards else True,
         effects=(_seen.clear(), describe_effects(d.get("effects"), d["_refs"]))[1], guid=g,
+        tags=int(d.get("tags") or 0), upblood=d.get("upgradedBloodCost", d.get("bloodCost", 0)), rawrar=d.get("rarity", 0), rawtype=d.get("cardType", 0),
     )
     describe_effects(d.get("upgradedEffects"), d["_refs"])
     cards[cid]["sts"] = sorted(_seen)
@@ -656,6 +657,7 @@ for d in heroes:
 # ---------------------------------------------------------------- html
 CSS = """
 @font-face{font-family:'Red Hat Display';src:url('fonts/RedHatDisplay-500.ttf') format('truetype');font-weight:100 900;font-display:swap}
+@font-face{font-family:'Almendra';src:url('fonts/AbyssalTitulo-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
 h1,h2,.logo,.card b{font-weight:700}
 :root{--bg:#0d0b12;--panel:#161220;--panel2:#1d1829;--line:#2f2740;--ink:#e8e2f0;--mut:#9a90ad;--acc:#c0392b;--gold:#d4a84b;--link:#e08a7a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 'Red Hat Display',system-ui,sans-serif;font-weight:500}
@@ -675,10 +677,25 @@ h1{color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:6px;marg
 .card.cr img{aspect-ratio:3/4}.card b{display:block;margin-top:6px}.card small{color:var(--mut)}
 .noimg{width:100%;aspect-ratio:1/1;background:#0a0810;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:34px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
-.info{display:flex;gap:22px;flex-wrap:wrap}.info img{max-width:360px;width:100%;border-radius:8px;background:#0a0810;border:1px solid var(--line)}
+.info{display:flex;gap:22px;flex-wrap:wrap}.info img{max-width:360px;width:100%;border-radius:8px;background:#0a0810;border:1px solid var(--line)}.info .gc img{max-width:none;border:0;border-radius:0;background:none}.info .gc img.art{background:#0a0810}
 table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--panel2);color:var(--gold)}
 .tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 9px;font-size:12px;margin:0 4px 4px 0;color:var(--mut)}
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.filters select,.filters input{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
+.gc{position:relative;aspect-ratio:240/335;container-type:inline-size;width:100%;font-family:'Red Hat Display',system-ui,sans-serif}
+.gc>*{position:absolute}.gc img.art{object-fit:cover;background:#0a0810}.gc img.fr{inset:0;width:100%;height:100%;pointer-events:none}
+.gc .tint{inset:0;mix-blend-mode:multiply;pointer-events:none}.gc.flat img{position:static;width:100%;height:100%;object-fit:cover;border-radius:6px}
+.gc .tt{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.gc .tt text{font-family:'Almendra','Red Hat Display',serif;font-weight:700;fill:var(--tc);stroke:#0b0708;stroke-width:9;paint-order:stroke;stroke-linejoin:round}
+.gc .ty{display:flex;align-items:center;justify-content:center;font-size:5.4cqw;font-weight:700;letter-spacing:.06em;color:var(--yc);white-space:nowrap}
+.gc .ds{display:flex;align-items:center;justify-content:center;text-align:center;color:#ddd;line-height:1.22;overflow:hidden}.gc .ds i{font-style:normal;color:#d8a548}.gc .ds b{color:#fff;font-weight:700;text-decoration:underline dotted}
+.gc img.orb{left:-6.7%;top:-4.8%;width:23.3%;height:16.7%;object-fit:contain}
+.gc .cn{left:-6.7%;top:-4.8%;width:23.3%;height:16.7%;display:flex;align-items:center;justify-content:center;font-family:'Almendra','Red Hat Display',serif;font-weight:700;font-size:10.5cqw;color:var(--cc);-webkit-text-stroke:1.2px #0d0706;paint-order:stroke fill}
+.gc .bl{left:-13.8%;top:5.7%;width:20.3%;height:14.6%;background:radial-gradient(circle at 50% 62%,#c8141f,#5a0710 70%);border-radius:50% 50% 50% 50%/62% 62% 38% 38%;border:2px solid #dcae5c;display:flex;align-items:center;justify-content:center;font-family:'Almendra',serif;font-weight:700;font-size:8.5cqw;color:#fff}
+.gc img.gem{left:50%;width:7.5%;height:4.5%;transform:translate(-50%,-50%);object-fit:contain;filter:brightness(.8)}.gc img.gem.rare{filter:brightness(.8) drop-shadow(0 0 6px rgba(255,224,80,.85))}
+.gc.up{filter:drop-shadow(0 0 7px rgba(205,225,255,.75))}
+.ctile{display:block;color:var(--ink);text-align:center}.ctile:hover{text-decoration:none}.ctile small{display:block;color:var(--mut);margin-top:6px}
+.ctile .gc{transition:transform .12s}.ctile:hover .gc{transform:translateY(-3px)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:22px 16px;padding:14px 10px 0 16px}
+.bigcards{display:flex;gap:28px;flex-wrap:wrap;padding:14px 14px 0 20px}.bigcards{flex-wrap:nowrap;align-items:flex-start}.bigcards figure{margin:0;width:min(250px,44vw)}.bigcards figcaption{text-align:center;color:var(--mut);margin-top:8px}
 a.st{border-bottom:1px dotted var(--link)}.mut{color:var(--mut)}.stbox{display:flex;gap:14px;align-items:flex-start}.stbox img{width:64px;border:0;background:none}a.box{display:block;color:var(--ink)}a.box:hover{border-color:var(--acc);text-decoration:none}.up{color:#7fd08a}.deb{color:#e07a7a}.crumb{color:var(--mut);font-size:13px;margin-bottom:4px}
 .hero{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 footer{max-width:1240px;margin:40px auto;padding:0 18px;color:var(--mut);font-size:12px}
@@ -839,6 +856,140 @@ def relic_origin(r, pool_all):
     return short, lines
 
 
+# -------- carta com moldura (réplica do CombatCardView)
+FRAMES_DIR = ASSETS / "_Project" / "Resources" / "UI" / "CardsArte2"
+CARD_OK = False
+FRAME_LAYOUT, FRAME_CURVE, PIRATE_DRESS, HERO_FRAMESET = {}, {}, {}, {}
+
+
+def _floats(t):
+    return [float(x.replace("f", "")) for x in re.findall(r"-?\d*\.?\d+f?", t)]
+
+
+def load_card_style():
+    global CARD_OK
+    f = ASSETS / "_Project" / "Scripts" / "UI" / "CombatUiTheme.cs"
+    try:
+        t = f.read_text(encoding="utf-8", errors="replace")
+        for m in re.finditer(r'\{\s*"(CARD_Frame_[A-Za-z_]+)",\s*new\[\]\s*\{(.*?)\}\s*\}\s*,', t, re.S):
+            v = re.findall(r"new Vector4\(([^)]*)\)", m.group(2))
+            if len(v) == 4:
+                FRAME_LAYOUT[m.group(1)] = [_floats(x) for x in v]
+        for m in re.finditer(r'\{\s*"(CARD_Frame_[A-Za-z_]+)",\s*new Vector2\(([^)]*)\)\s*\}', t):
+            FRAME_CURVE[m.group(1)] = _floats(m.group(2))
+        for m in re.finditer(r'DressPirate\(style,\s*"(\w+)",\s*((?:new Color\([^)]*\),?\s*)+)\)', t):
+            cols = re.findall(r"new Color\(([^)]*)\)", m.group(2))
+            PIRATE_DRESS[m.group(1)] = [_floats(c) for c in cols]
+        for sk in (ASSETS / "_Project" / "Resources" / "Skins").glob("*.asset"):
+            d_ = load_asset(sk)
+            if d_ and d_.get("characterId"):
+                HERO_FRAMESET[d_["characterId"]] = d_.get("cardFrameSet") or ""
+        CARD_OK = len(FRAME_LAYOUT) > 10 and len(FRAME_CURVE) > 10
+    except Exception as ex:  # noqa
+        print("  aviso: não montei o estilo das cartas:", ex)
+    if not CARD_OK:
+        print("  aviso: cartas serão mostradas só com a ilustração")
+
+
+load_card_style()
+
+_GEM = {"Comum": "CARD_Gem_Common", "Incomum": "CARD_Gem_Uncommon", "Rara": "CARD_Gem_Rare"}
+ELEMENT_TINT = {8: "#E0702A", 9: "#3478B8", 10: "#C3D3CE", 11: "#7F8F3E"}  # Fogo, Água, Vento, Terra (ElementColor)
+_frame_cache = {}
+
+
+def frame_name(c):
+    if c["rawtype"] in (3, 4):
+        return {"CRD_Sta_Brine": "CARD_Frame_Curse_Colosso", "CRD_Sta_QuarantineSignal": "CARD_Frame_Curse_Sentinela"}.get(c["id"], "CARD_Frame_Curse"), "Curse"
+    fs = HERO_FRAMESET.get(c["hero"]) or "Neutral"
+    offering = bool(c["tags"] & (1 << 12))
+    if offering and fs == "Pirate":
+        fs = "PirateOffering"
+    kind = {0: "Attack", 1: "Skill"}.get(c["rawtype"], "Power")
+    return f"CARD_Frame_{fs}_{kind}", fs
+
+
+def _rgb(col):
+    r, g, b = (round(max(0, min(1, x)) * 255) for x in col[:3])
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def card_html(c, up=False, pre=""):
+    """Carta com moldura, no layout do jogo (medidas de CombatUiTheme.cs). Sem medidas, só a ilustração."""
+    art = c["img"]
+    if not CARD_OK:
+        return f'<div class="gc flat">{imgtag(art, pre)}</div>'
+    fn, fset = frame_name(c)
+    if fn not in FRAME_LAYOUT:
+        return f'<div class="gc flat">{imgtag(art, pre)}</div>'
+    if fn not in _frame_cache:
+        cand = list(FRAMES_DIR.rglob(fn + ".png"))
+        _frame_cache[fn] = image(cand[0]) if cand else None
+    frame = _frame_cache[fn]
+    if not frame:
+        return f'<div class="gc flat">{imgtag(art, pre)}</div>'
+    A, T, Ty, D = FRAME_LAYOUT[fn]
+    bx, by = FRAME_CURVE[fn]
+    dress = PIRATE_DRESS.get(fset)
+    ink = "#efe2c4"
+    title_col = _rgb(dress[0]) if dress else ink
+    type_col = _rgb(dress[1]) if dress else "#f7e8c7"
+    cost_col = _rgb(dress[2]) if dress else "#faf6ed"
+    orbname = {"Pirate": "CARD_CostOrb_Pirate", "PirateOffering": "CARD_CostOrb_PirateOffering"}.get(fset)
+    orb_path = (FRAMES_DIR / (orbname + ".png")) if orbname else (ASSETS / "_Project" / "Resources" / "UI" / "HudV4" / "CostOrb.png")
+    orb = image(orb_path) if orb_path.exists() else None
+    name = (c["upname"] or c["name"]).rstrip("+") if up else c["name"].rstrip("+")
+    desc = c["updesc"] if up and c["up"] else c["desc"]
+    cost = c["upcost"] if up and c["up"] else c["cost"]
+    blood = c["upblood"] if up and c["up"] else c["blood"]
+    tint = next((v for bit, v in ELEMENT_TINT.items() if c["tags"] & (1 << bit)), None)
+    pct = lambda v: f"{v * 100:.3f}%"
+    # título em arco: y = bx + by·d² (d = distância do meio, em fração da largura)
+    H = 1000 * 335 / 240
+    y0 = H * (bx + by * 0.33 ** 2)
+    ya = H * bx
+    yc = 2 * ya - y0
+    est = len(name) * 0.5
+    size = min(83.0, 660 / max(est, 1) if est else 83)
+    size = max(size, 46.0)
+    tl = f' textLength="660" lengthAdjust="spacingAndGlyphs"' if len(name) * size * 0.5 > 660 else ""
+    pid = "p" + hashlib.md5((c["id"] + str(up)).encode()).hexdigest()[:8]
+    gem = ""
+    if c["rarity"] in _GEM and c["rawtype"] not in (3, 4):
+        gp = FRAMES_DIR / "Gems" / (_GEM[c["rarity"]] + ".png")
+        gi = image(gp) if gp.exists() else None
+        if gi:
+            cy = (bx - 0.0445) * 100
+            gem = (f'<img class="gem{" rare" if c["rarity"] == "Rara" else ""}" loading="lazy" src="{pre}{gi}" alt="" '
+                   f'style="top:{cy:.3f}%">')
+    costtxt = "X" if cost is not None and cost < 0 else str(cost)
+    dtxt = clean_text(desc)
+    dsize = 5.8 if len(dtxt) <= 60 else 5.1 if len(dtxt) <= 100 else 4.5 if len(dtxt) <= 150 else 3.9
+    dhtml = re.sub(r"(\d+)", r'<i>\1</i>', e(dtxt))
+    dhtml = _pat.sub(lambda m: f'<b>{m.group(1)}</b>', dhtml) if "_pat" in globals() else dhtml
+    tinth = ""
+    if tint:
+        tinth = (f'<div class="tint" style="background:{tint};-webkit-mask:url({pre}{frame}) center/100% 100%;mask:url({pre}{frame}) center/100% 100%"></div>')
+    return (
+        f'<div class="gc{" up" if up else ""}" style="--tc:{title_col};--yc:{type_col};--cc:{cost_col}">'
+        f'{imgtag(art, pre).replace("<img", "<img class=art style='left:" + pct(A[0] - 0.01) + ";top:" + pct(A[1] - 0.01) + ";width:" + pct(A[2] - A[0] + 0.02) + ";height:" + pct(A[3] - A[1] + 0.02) + "'")}'
+        f'<img class="fr" loading="lazy" src="{pre}{frame}" alt="">{tinth}{gem}'
+        f'<svg class="tt" viewBox="0 0 1000 {H:.0f}" preserveAspectRatio="none"><defs><path id="{pid}" d="M170 {y0:.1f} Q500 {yc:.1f} 830 {y0:.1f}"/></defs>'
+        f'<text font-size="{size:.0f}" text-anchor="middle" dominant-baseline="central"><textPath href="#{pid}" startOffset="50%"{tl}>{e(name)}</textPath></text></svg>'
+        f'<span class="ty" style="left:{pct(Ty[0])};top:{pct(Ty[1])};width:{pct(Ty[2] - Ty[0])};height:{pct(Ty[3] - Ty[1])}">{e(c["type"]).upper()}</span>'
+        f'<div class="ds" style="left:{pct(D[0])};top:{pct(D[1])};width:{pct(D[2] - D[0])};height:{pct(D[3] - D[1])};font-size:{dsize}cqw"><span>{dhtml}</span></div>'
+        f'{f"<img class=orb src={pre}{orb} alt=>" if orb else ""}<span class="cn">{e(costtxt)}</span>'
+        f'{f"<div class=bl>{blood}</div>" if blood else ""}'
+        f'</div>')
+
+
+def ctile(c, prefix="", sub=None, up=False):
+    """Carta renderizada como link para a página dela."""
+    pre = "../" if prefix == "../" else ""
+    sub = sub if sub is not None else f'{hero_label(c["hero"])} · {c["type"]} · {c["cost"]}⚡'
+    return f'<a class="ctile" href="{prefix}carta/{slug(c["id"])}.html">{card_html(c, up, pre)}<small>{e(sub)}</small></a>'
+
+
 # -------- links de status
 _names = {v[0]: k for k, v in STATUS.items()}
 _names.update({"Frágil": 4, "Fraco": 3})
@@ -862,10 +1013,10 @@ body = ["<h1>Cartas</h1>", f'<p class="mut">{len(shown_cards)} cartas no jogo. <
         select("hero", "Herói", sorted({hero_label(c["hero"]) for c in shown_cards.values()})),
         select("type", "Tipo", CARD_TYPE), select("rar", "Raridade", RARITY),
         select("cost", "Custo", sorted({str(c["cost"]) for c in shown_cards.values()}, key=lambda x: (len(x), x))), "</div>",
-        '<div class="grid">']
+        '<div class="cards">']
 for c in sorted(shown_cards.values(), key=lambda c: (hero_label(c["hero"]), c["cost"], c["name"])):
     sub = f'{hero_label(c["hero"])} · {c["type"]} · {c["cost"]}⚡'
-    body.append(wrap_f(tile(f'carta/{slug(c["id"])}.html', c["name"], sub, c["img"], True), n=c["name"],
+    body.append(wrap_f(ctile(c, "", sub), n=c["name"],
                        hero=hero_label(c["hero"]), type=c["type"], rar=c["rarity"], cost=c["cost"]))
 body.append("</div>")
 body.append(filter_js(None))
@@ -873,7 +1024,8 @@ page("cartas.html", "Cartas", "\n".join(body))
 
 for c in shown_cards.values():
     b = [f'<div class="crumb"><a href="../cartas.html">Cartas</a> › {e(hero_label(c["hero"]))}</div>', f'<h1>{e(c["name"])}</h1>',
-         '<div class="info">', imgtag(c["img"], "../"), '<div style="flex:1;min-width:280px">',
+         '<div class="info">', '<div class="bigcards">' + f'<figure>{card_html(c, False, "../")}<figcaption>Carta</figcaption></figure>'
+         + (f'<figure>{card_html(c, True, "../")}<figcaption>Melhorada</figcaption></figure>' if c["up"] else "") + '</div>', '<div style="flex:1;min-width:280px">',
          '<table>',
          f'<tr><th>Herói</th><td>{e(hero_label(c["hero"]))}</td></tr>',
          f'<tr><th>Tipo</th><td>{e(c["type"])}</td></tr><tr><th>Raridade</th><td>{e(c["rarity"])}</td></tr>',
@@ -898,7 +1050,7 @@ for c in shown_cards.values():
     if rel:
         b.append(f"<h2>Cartas parecidas ({e(hero_label(c['hero']))} · {e(c['type'])})</h2><div class='grid'>")
         for x in rel:
-            b.append(tile(f'../carta/{slug(x["id"])}.html', x["name"], f'{x["rarity"]} · {x["cost"]}⚡', x["img"], True))
+            b.append(ctile(x, "../", f'{x["rarity"]} · {x["cost"]}⚡'))
         b.append("</div>")
     page(f'carta/{slug(c["id"])}.html', c["name"], "\n".join(b), 1)
 
@@ -925,11 +1077,11 @@ for h in hero_list:
         for cid, n in h["deck"].items():
             c = cards.get(cid)
             if c:
-                b.append(tile(f'../carta/{slug(cid)}.html', f'{n}× {c["name"]}', c["type"], c["img"], True))
+                b.append(ctile(c, "../", f'{n}× {c["name"]}'))
         b.append("</div>")
     b.append(f"<h2>Todas as cartas ({len(mine)})</h2><div class='grid'>")
     for c in sorted(mine, key=lambda c: (c["cost"], c["name"])):
-        b.append(tile(f'../carta/{slug(c["id"])}.html', c["name"], f'{c["rarity"]} · {c["cost"]}⚡', c["img"], True))
+        b.append(ctile(c, "../", f'{c["rarity"]} · {c["cost"]}⚡'))
     b.append("</div>")
     page(f'heroi/{slug(h["id"])}.html', h["name"], "\n".join(b), 1)
 
@@ -1200,7 +1352,7 @@ for i in LIST_ORDER:
     if shown:
         b.append(f"<h2>Cartas que aplicam ({len(cs)})</h2><p class='mut'>Exemplos de heróis diferentes primeiro.</p><div class='grid'>")
         for c in shown:
-            b.append(tile(f'../carta/{slug(c["id"])}.html', c["name"], f'{hero_label(c["hero"])} · {c["cost"]}⚡', c["img"], True))
+            b.append(ctile(c, "../", f'{hero_label(c["hero"])} · {c["cost"]}⚡'))
         b.append("</div>")
         if len(cs) > 12:
             b.append('<p class="mut">E mais: ' + ", ".join(f'<a href="../carta/{slug(c["id"])}.html">{e(c["name"])}</a>' for c in (ex + rest)[12:40]) + (" …" if len(cs) > 40 else "") + "</p>")
@@ -1210,7 +1362,7 @@ for i in LIST_ORDER:
         mention = sorted(mention, key=lambda c: c["name"])
         b.append(f"<h2>Cartas que citam no texto ({len(mention)})</h2><p class='mut'>Usam ou gastam {e(n)} sem aplicar.</p><div class='grid'>")
         for c in mention[:12]:
-            b.append(tile(f'../carta/{slug(c["id"])}.html', c["name"], f'{hero_label(c["hero"])} · {c["cost"]}⚡', c["img"], True))
+            b.append(ctile(c, "../", f'{hero_label(c["hero"])} · {c["cost"]}⚡'))
         b.append("</div>")
     if uses_e.get(i):
         b.append(f"<h2>Inimigos que aplicam ({len(uses_e[i])})</h2><div class='grid'>")

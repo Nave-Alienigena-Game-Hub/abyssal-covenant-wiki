@@ -42,6 +42,8 @@ jobs:
             /Assets/_Project/Scripts/Enemies/CarapaceTraits.cs
             /Assets/_Project/Scripts/Enemies/CisternTraits.cs
             /Assets/_Project/Scripts/Enemies/ForestBossTraits.cs
+            /Assets/_Project/Scripts/UI/CombatUiTheme.cs
+            /Assets/_Project/Resources/Skins/
             /Assets/_Project/Scripts/Progression/DifficultyRules.cs
             /Assets/_Project/Resources/CAMP_*.asset
             /Assets/_Project/Resources/CAMP_*.asset.meta

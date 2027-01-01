@@ -1020,6 +1020,8 @@ org_opts = ["Inicial", "Luta (elite)", "Loja", "Evento", "Só Pesadelo", "Fora d
 
 
 def rel_hero(r):
+    if r["id"] in STARTER_OF:
+        return STARTER_OF[r["id"]]["name"]
     return HERO_NAME.get(r["hero"], r["hero"]) if r["hero"] else GERAL
 
 
@@ -1027,7 +1029,7 @@ for r in live_r.values():
     r["org_short"], r["org_lines"] = relic_origin(r, POOL_ALL)
     SEARCH.append((r["name"], "Relíquia", f'reliquia/{slug(r["id"])}.html'))
 
-body = ["<h1>Relíquias</h1>", f'<p class="mut">{len(live_r)} relíquias. Escolha um herói para ver só as dele (as iniciais ficam em "Inicial").</p>',
+body = ["<h1>Relíquias</h1>", f'<p class="mut">{len(live_r)} relíquias. Escolha um herói para ver só as dele (a relíquia inicial de cada herói aparece junto, marcada como Inicial).</p>',
         '<div class="filters" id="chips">' + "".join(f'<button type="button" class="chip" data-v="{e(v)}">{e(v)}</button>' for v in ["Todos"] + hero_opts) + "</div>",
         '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">',
         select("hero", "Herói", hero_opts), select("rar", "Raridade", RELIC_RARITY[:5]),

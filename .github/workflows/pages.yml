@@ -39,6 +39,9 @@ jobs:
             /Assets/_Project/Resources/Fonts/
             /Assets/_Project/Resources/Economy/
             /Assets/_Project/Scripts/Combat/CombatEngine.Seats.cs
+            /Assets/_Project/Scripts/Enemies/CarapaceTraits.cs
+            /Assets/_Project/Scripts/Enemies/CisternTraits.cs
+            /Assets/_Project/Scripts/Enemies/ForestBossTraits.cs
             /Assets/_Project/Scripts/Progression/DifficultyRules.cs
             /Assets/_Project/Resources/RunContentCatalog.asset
             /Assets/_Project/Resources/RunContentCatalog.asset.meta

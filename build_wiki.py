@@ -265,6 +265,19 @@ def describe_effect(rid, refs, depth=0):
     return words + (f" ({', '.join(nums[:3])})" if nums else "")
 
 
+ENEMY_SRC = ASSETS / "_Project" / "Scripts" / "Enemies"
+
+
+def rule(file, name, default):
+    """Número de uma constante das regras dos chefes (CarapaceRules, CisternRules, ...). Usa o padrão se o código mudar de forma."""
+    try:
+        t = (ENEMY_SRC / file).read_text(encoding="utf-8", errors="replace")
+        return int(re.search(r"\b" + name + r"\s*=\s*(-?\d+)\s*;", t)[1])
+    except Exception:  # noqa
+        print(f"  aviso: não li {name} em {file}; usando {default}")
+        return default
+
+
 def describe_trait(rid, refs, moves=None):
     """Traço/condição do inimigo -> (nome, texto em português). Números vêm do asset."""
     r = refs.get(rid)
@@ -315,20 +328,46 @@ def describe_trait(rid, refs, moves=None):
         t = (f"O golpe carregado ({nm.get(g('chargedMoveId'), g('chargedMoveId'))}) é interrompido se perder {g('hpToInterrupt')} de vida ou mais "
              f"no mesmo turno dos jogadores; aí ele troca para {nm.get(g('fallbackMoveId'), g('fallbackMoveId'))}.")
     elif c == "CarapaceWaterTrait":
-        t = ("Passou do limite de dano por jogador no turno, ela derrama água: fica mais forte e cada jogador recebe um Gole. "
-             "O ar corrói todos enquanto ela vive. No último derramamento ela seca e muda de forma furiosa. "
-             "Não morre antes de a forma furiosa aparecer.")
+        lim = rule("CarapaceTraits.cs", "LimitPerPlayer", 20)
+        fury = rule("CarapaceTraits.cs", "FuryPerSpill", 3)
+        cor = rule("CarapaceTraits.cs", "Corrosion", 3)
+        mx = rule("CarapaceTraits.cs", "MaxSpills", 3)
+        sip = asset_by_guid(ref_guid(g("sip")) or "")
+        sip_t = f" {sip.get('title')}: {clean_text(sip.get('description'))}" if sip else ""
+        t = (f"Limite de {lim} de dano por jogador em cada turno. Passou do limite, ela derrama água (no máximo uma vez por turno): "
+             f"ganha +{fury} de Força até o fim da luta e cada jogador recebe um Gole.{sip_t} "
+             f"No {mx}º derramamento ela seca e muda para a forma furiosa, que alterna dois golpes. "
+             f"Enquanto ela vive, cada jogador perde {cor} de vida no fim do turno dela (a Proteção não segura). "
+             "Ela não morre antes de os jogadores enfrentarem um turno dela seca: o dano para em 1 de vida, e um golpe que a mataria seca tudo de uma vez.")
     elif c == "CisternRiteTrait":
-        t = ("Carga do Rito: o Rito é anunciado com um turno de antecedência e cresce com a Carga dos Reservatórios vivos. "
-             "Ganha Proteção por Reservatório, faz um Sacrifício na metade da vida e, desesperada, alterna a rajada com golpes comuns. "
+        rc = rule("CisternTraits.cs", "RiteCharge", 9)
+        pp = rule("CisternTraits.cs", "ProtectionPercentPerReservoir", 15)
+        heal = rule("CisternTraits.cs", "RiteHealPerCharge", 5)
+        sc = rule("CisternTraits.cs", "SacrificeCharge", 3)
+        hpp = rule("CisternTraits.cs", "SacrificeHpPercent", 50)
+        ds = rule("CisternTraits.cs", "DesperateStrength", 2)
+        dv = rule("CisternTraits.cs", "DesperateVulnerableTurns", 2)
+        t = (f"Carga do Rito: no começo do turno dela, cada Reservatório ativo (vivo e não drenado) dá +1 de Carga. Quando a Carga chegaria a {rc}, "
+             f"ela anuncia o Rito da Maré um turno antes: o Rito causa dano em vários golpes, cura {heal} de vida por Carga gasta e zera a Carga. "
+             f"Quebrar um Reservatório pode adiar o Rito. Cada Reservatório ativo faz ela receber {pp}% menos dano de ataque. "
+             f"Sacrifício: com {hpp}% da vida ou menos (uma vez), ela marca o Reservatório de mais vida e, no turno seguinte, o absorve num golpe forte e ganha {sc} de Carga; "
+             "quebrar o marcado antes cancela. "
+             f"Ruptura: sem Reservatórios ativos, ela fica desesperada (+{ds} de Força, Vulnerável por {dv} turnos) e alterna a rajada com os golpes comuns. "
              "Se ela morre, os Reservatórios se rompem e a luta acaba.")
     elif c == "CisternReservoirTrait":
-        t = "Ligado à Matriarca: dá Carga e Proteção a ela enquanto vivo. Drenado, fica no lugar sem agir."
+        t = ("Ligado à Matriarca: enquanto ativo, dá +1 de Carga do Rito a ela por turno e ela recebe menos dano. "
+             "Quando absorvido (drenado), fica no lugar sem agir e deixa de dar Carga e proteção.")
     elif c == "LanternNightTrait":
-        t = ("Alterna Dia (intenção visível) e Noite (intenção escondida), cada lado em ordem fixa. "
-             "Abaixo de metade da vida, o golpe noturno fica mais forte.")
+        hp = rule("ForestBossTraits.cs", "HpPerThread", 4)
+        t = ("Alterna Dia e Noite, começando no Dia. No Dia a intenção é visível; na Noite fica escondida. Cada lado segue a própria ordem fixa de 3 golpes e volta ao começo. "
+             "Abaixo de 50% da vida, os golpes da Noite ficam mais fortes. O painel guarda as noites já vistas, em ordem.")
     elif c == "PuppeteerThreadTrait":
-        t = "Regras do Fio: prende cartas da mão dos jogadores e ganha Força conforme os fios que puxa."
+        hp = rule("ForestBossTraits.cs", "HpPerThread", 4)
+        sp = rule("ForestBossTraits.cs", "StrengthPerThread", 1)
+        cap = rule("ForestBossTraits.cs", "StrengthCap", 4)
+        t = (f"Fio: depois da compra, amarra 1 carta da mão que o dono possa pagar (nunca Maldição nem Status). Se a carta é jogada, faz o efeito normal e o dono perde {hp} de vida (a Proteção não segura). "
+             f"Se sobrar até o fim do turno, o Titereiro ganha +{sp} de Força, até +{cap} no total. "
+             "Abaixo de 50% da vida amarra 2 cartas por turno. No co-op, cada jogador tem o próprio fio.")
     else:
         t = ""
     return name, t

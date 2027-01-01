@@ -294,15 +294,56 @@ except Exception as ex:  # noqa
     LEVELS, ECO = [], {}
 
 
-def hp_at(v, lvl):
-    # ApplyDifficulty: soma ceil(PV * (pct-100)/100) ao PV máximo
-    pct = enemy_pct("vida", lvl)
-    return v + (v * (pct - 100) + 99) // 100 if pct > 100 else v
+def load_coop():
+    """Números do co-op, lidos de CoopRules (CombatEngine.Seats.cs)."""
+    cfg = dict(hp=[100, 100, 100, 105, 110, 115], dmg=[100, 100, 100, 110, 115, 125], a1=110, a2=120, boss=130, max=5)
+    f = ASSETS / "_Project" / "Scripts" / "Combat" / "CombatEngine.Seats.cs"
+    try:
+        t = f.read_text(encoding="utf-8", errors="replace")
+        arr = lambda n: [int(x) for x in re.search(n + r"\s*=\s*\{([^}]*)\}", t)[1].split(",")]
+        cfg["hp"], cfg["dmg"] = arr("GroupHp"), arr("GroupDamage")
+        m = re.search(r"players \* \(act <= 1 \? (\d+) : act >= 3 && isBoss \? (\d+) : (\d+)\)", t)
+        cfg["a1"], cfg["boss"], cfg["a2"] = int(m[1]), int(m[2]), int(m[3])
+        cfg["max"] = int(re.search(r"MaxPlayers = (\d+)", t)[1])
+    except Exception as ex:  # noqa
+        print("  aviso: não li CoopRules, usando valores conhecidos:", ex)
+        cfg["ok"] = False
+    return cfg
 
 
-def dmg_at(v, lvl):
-    pct = max(100, enemy_pct("dano", lvl))
-    return v if pct == 100 else (v * pct + 99) // 100
+COOP = load_coop()
+
+
+def coop_hp_pct(players, act, boss):
+    """CombatEngine.PartyHpPercent (sem botões de luta; valem 100 por padrão)."""
+    if players <= 1:
+        return 100
+    base = players * (COOP["a1"] if act <= 1 else COOP["boss"] if act >= 3 and boss else COOP["a2"])
+    return base * COOP["hp"][min(players, COOP["max"])] // 100
+
+
+def coop_dmg_pct(players):
+    return COOP["dmg"][min(max(players, 0), COOP["max"])] if players > 1 else 100
+
+
+def hp_at(v, lvl, party=100):
+    # ApplyDifficulty: PV% = (dificuldade × grupo); soma ceil(PV·(pct-100)/100) ou tira o excesso
+    pct = enemy_pct("vida", lvl) * party // 100
+    if pct > 100:
+        return v + (v * (pct - 100) + 99) // 100
+    if pct < 100:
+        return v - (v * (100 - pct) + 50) // 100
+    return v
+
+
+def dmg_at(v, lvl, coop=100):
+    # ScaleOutgoingDamage: co-op arredonda para cima; Ascensão depois, ao mais próximo
+    out = max(100, coop)
+    d = v if out == 100 else (v * out + 99) // 100
+    asc = enemy_pct("dano", lvl)
+    if asc == 100 or d <= 0:
+        return d
+    return max(1, (d * asc + 50) // 100)
 
 
 def hits_of(lst, refs):
@@ -697,6 +738,27 @@ for en in enemies.values():
             hp_txt = f"{lo}" if lo == hi else f"{lo}–{hi}"
             b.append(f'<tr{" style=background:var(--panel2)" if changed else ""}><td><b>{lvl}</b> {e(LEVELS[lvl][0])}</td><td class="mut">{e(LEVELS[lvl][1])}</td><td>{hp_txt}</td>{cells}</tr>')
         b.append("</table>")
+    acts_of = sorted({x["act"] for x in enc_by_enemy.get(en["id"], []) if x["act"]})
+    if LEVELS and acts_of:
+        atk = [m for m in en["moves"] if m["hits"]]
+        boss = en["tier"] == "Chefe"
+        b.append("<h2>Co-op (2 a 5 jogadores)</h2><p class='mut'>PV e dano crescem com o grupo (regras do co-op do jogo). "
+                 "Mostrado nos níveis 0 e 10. Com 4 ou mais jogadores, um inimigo comum sozinho no Ato 1 vem em dupla, cada um com 60% do PV.</p>")
+        for act in acts_of:
+            b.append(f"<h3>Ato {act}</h3><table><tr><th>Jogadores</th><th>PV nível 0</th><th>PV nível 10</th>"
+                     + "".join(f"<th>{e(m['name'])} (0 / 10)</th>" for m in atk) + "</tr>")
+            for pl in range(1, COOP["max"] + 1):
+                party = coop_hp_pct(pl, act, boss)
+                r0 = f"{hp_at(en['hp'][0], 0, party)}–{hp_at(en['hp'][1], 0, party)}"
+                r10 = f"{hp_at(en['hp'][0], 10, party)}–{hp_at(en['hp'][1], 10, party)}"
+                cells = ""
+                for m in atk:
+                    def fmt(l):
+                        hs = [dmg_at(h, l, coop_dmg_pct(pl)) for h in m["hits"]]
+                        return f"{hs[0]}×{len(hs)}" if len(hs) > 1 and len(set(hs)) == 1 else " + ".join(map(str, hs))
+                    cells += f"<td>{fmt(0)} / {fmt(10)}</td>"
+                b.append(f"<tr><td><b>{pl}</b></td><td>{r0}</td><td>{r10}</td>{cells}</tr>")
+            b.append("</table>")
     if enc_by_enemy.get(en["id"]):
         b.append("<h2>Aparece em</h2><ul>" + "".join(
             f'<li>Ato {x["act"]}: {e(x["name"])}{" (elite)" if x["elite"] else ""}{" (chefe)" if x["boss"] else ""}</li>'

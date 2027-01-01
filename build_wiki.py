@@ -564,6 +564,9 @@ for d in relics_raw:
         id=rid, name=d.get("relicName") or rid, desc=clean_text(d.get("description")),
         rarity=RELIC_RARITY[min(d.get("rarity", 0), 6)], img=img_from_ref(d.get("icon")) or img_by_names(rid),
         live=(g in live_relics) if live_relics else True, guid=g,
+        hero=d.get("exclusiveCharacterId") or "",
+        hooks=[(h_["type"]["class"], {k: v for k, v in (h_.get("data") or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)})
+               for h_ in (d["_refs"].get(x.get("rid")) for x in d.get("hooks") or []) if h_],
     )
 
 potions = {}
@@ -676,7 +679,7 @@ h1{color:var(--gold);border-bottom:1px solid var(--line);padding-bottom:6px;marg
 table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{background:var(--panel2);color:var(--gold)}
 .tag{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:0 9px;font-size:12px;margin:0 4px 4px 0;color:var(--mut)}
 .filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.filters select,.filters input{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 9px}
-.mut{color:var(--mut)}.up{color:#7fd08a}.deb{color:#e07a7a}.crumb{color:var(--mut);font-size:13px;margin-bottom:4px}
+a.st{border-bottom:1px dotted var(--link)}.mut{color:var(--mut)}.stbox{display:flex;gap:14px;align-items:flex-start}.stbox img{width:64px;border:0;background:none}a.box{display:block;color:var(--ink)}a.box:hover{border-color:var(--acc);text-decoration:none}.up{color:#7fd08a}.deb{color:#e07a7a}.crumb{color:var(--mut);font-size:13px;margin-bottom:4px}
 .hero{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 footer{max-width:1240px;margin:40px auto;padding:0 18px;color:var(--mut);font-size:12px}
 """
@@ -741,6 +744,112 @@ def wrap_f(inner_tile, **attrs):
     return f'<div data-f {a}>{inner_tile}</div>'
 
 
+# -------- de onde vêm as relíquias (lido da campanha, eventos e regras)
+ECOJ = {}
+_ej = ASSETS / "_Project" / "Resources" / "Economy" / "economia.json"
+if _ej.exists():
+    ECOJ = json.loads(_ej.read_text(encoding="utf-8"))
+try:
+    UNLOCK_ALL = "UnlockAllContent = true" in (ASSETS / "_Project" / "Scripts" / "Progression" / "PlayerProfile.cs").read_text(encoding="utf-8", errors="replace")
+except Exception:  # noqa
+    UNLOCK_ALL = None
+
+POOL_GUIDS, UNLOCKS = set(), defaultdict(list)
+for cp in list(ASSETS.rglob("CAMP_*.asset")):
+    cd = load_asset(cp)
+    if not cd or "defaultEventEquipmentPool" not in cd:
+        continue
+    POOL_GUIDS |= {ref_guid(x) for x in cd.get("defaultEventEquipmentPool") or []}
+    for u in cd.get("unlocks") or []:
+        hero = HERO_NAME.get(u.get("characterId") or "", "")
+        if u.get("actCompleted"):
+            cond = f"vencer o Ato {u['actCompleted']} com {hero or 'o herói'}"
+        elif hero:
+            cond = f"{u.get('points')} de XP com {hero}"
+        else:
+            cond = f"{u.get('points')} de XP geral"
+        for cid in u.get("contentIds") or []:
+            if cond not in UNLOCKS[cid]:
+                UNLOCKS[cid].append(cond)
+
+EVENT_RELIC = defaultdict(list)  # guid da relíquia -> eventos que a dão de forma fixa
+for ev_ in events_raw + mystic_raw:
+    txt_ = ev_["_path"].read_text(encoding="utf-8", errors="replace")
+    for g_ in set(re.findall(r"guid: ([0-9a-f]{32})", txt_)):
+        if g_ in GUID_ASSET and str(GUID_ASSET[g_]).replace("\\", "/").find("/Relics/") >= 0:
+            nm_ = ev_.get("displayName") or ev_.get("contentId")
+            if nm_ not in EVENT_RELIC[g_]:
+                EVENT_RELIC[g_].append(nm_)
+
+STARTER_OF = {h["relic"]: h for h in hero_list if h["relic"]}
+W_FIGHT = {"Comum": ECOJ.get("reliquias.peso.comum", 50), "Incomum": ECOJ.get("reliquias.peso.incomum", 33), "Rara": ECOJ.get("reliquias.peso.rara", 17)}
+W_SHOP = {"Comum": ECOJ.get("loja.reliquia_peso.comum", 50), "Incomum": ECOJ.get("loja.reliquia_peso.incomum", 33), "Rara": ECOJ.get("loja.reliquia_peso.rara", 17)}
+
+
+def shop_price(r):
+    k = {"Comum": "comum_loja", "Incomum": "incomum", "Rara": "rara"}.get(r["rarity"], "outra")
+    return ECOJ.get(f"preco_reliquia.{k}.min"), ECOJ.get(f"preco_reliquia.{k}.max")
+
+
+def relic_origin(r, pool_all):
+    """(resumo curto, lista de linhas). Regras conforme RewardService / ShopModels / EventModels do jogo."""
+    short, lines = [], []
+    in_pool = r["guid"] in POOL_GUIDS
+    rar = r["rarity"]
+    who = HERO_NAME.get(r["hero"], "qualquer herói") if r["hero"] else "qualquer herói"
+    if r["id"] in STARTER_OF:
+        h = STARTER_OF[r["id"]]
+        short.append("Inicial")
+        lines.append(f"Relíquia inicial: {h['name']} começa a partida com ela.")
+    if rar in ("Comum", "Incomum", "Rara") and in_pool:
+        tot = sum(W_FIGHT.values())
+
+        def n_for(hero_id):
+            return len([x for x in pool_all if x["rarity"] == rar and (not x["hero"] or x["hero"] == hero_id) and x["guid"] in POOL_GUIDS]) or 1
+        heroes_ids = [r["hero"]] if r["hero"] else [h["id"] for h in hero_list]
+        chances = [W_FIGHT[rar] / tot / n_for(h) * 100 for h in heroes_ids]
+        lo_c, hi_c = min(chances), max(chances)
+        cs = f"{lo_c:.1f}%" if abs(hi_c - lo_c) < 0.05 else f"{lo_c:.1f}% a {hi_c:.1f}%"
+        short += ["Elite / luta marcada", "Loja", "Evento"]
+        lines.append(f"Luta: cai de lutas de elite e de lutas comuns marcadas para dar relíquia. A raridade {rar} é sorteada com peso {W_FIGHT[rar]} de {tot}; "
+                     f"dentro dela o sorteio é igual entre as relíquias que o herói pode receber (as gerais mais as exclusivas dele). "
+                     f"Chance aproximada por queda: {cs}" + ("" if r["hero"] else " (varia com o herói)") + ", sem contar as que já tem.")
+        lo, hi = shop_price(r)
+        lines.append(f"Loja: entra no sorteio da loja" + (f", preço {lo}–{hi} de ouro" if lo else "") + ".")
+        lines.append("Evento: pode ser dada por eventos que sorteiam uma relíquia do pool da campanha.")
+    elif rar == "Chefe":
+        short.append("Só Pesadelo / evento fixo" if r["guid"] in EVENT_RELIC else "Só Pesadelo")
+        lines.append("Raridade Chefe: pelo código do jogo ela tem peso 0 nas quedas de luta e é excluída da loja e dos eventos sorteados. "
+                     "Só entra no modo Pesadelo (escolha de relíquias no início)" + (" e em eventos que a dão de forma fixa." if r["guid"] in EVENT_RELIC else "."))
+    elif rar not in ("Inicial",) and not in_pool:
+        short.append("Fora do pool")
+        lines.append("Não está no pool de relíquias da campanha: não cai de luta, loja nem evento sorteado.")
+    if r["guid"] in EVENT_RELIC:
+        lines.append("Evento com esta relíquia fixa: " + ", ".join(EVENT_RELIC[r["guid"]]) + ".")
+        short.append("Evento fixo")
+    if r["hero"]:
+        lines.append(f"Exclusiva de {HERO_NAME.get(r['hero'], r['hero'])}: só aparece em partidas com esse herói.")
+    else:
+        lines.append("Geral: aparece para qualquer herói.")
+    ul = UNLOCKS.get(r["id"])
+    if ul:
+        state = " (hoje tudo está liberado no jogo)" if UNLOCK_ALL else ""
+        lines.append("Liberação: precisa de " + " ou ".join(ul) + state + ".")
+        short.append("Liberada por XP")
+    return short, lines
+
+
+# -------- links de status
+_names = {v[0]: k for k, v in STATUS.items()}
+_names.update({"Frágil": 4, "Fraco": 3})
+_pat = re.compile("(?<![\\wÀ-ÿ])(" + "|".join(re.escape(n) for n in sorted(_names, key=len, reverse=True)) + ")(?![\\wÀ-ÿ])")
+
+
+def linkify(text, pre=""):
+    """Escapa o texto e transforma nomes de status em links para a página do status."""
+    return _pat.sub(lambda m: f'<a class="st" href="{pre}status/{_names[m.group(1)]}.html">{m.group(1)}</a>', e(text))
+
+
 # -------- cartas
 live_c = {k: v for k, v in cards.items() if v["live"]}
 print(f"Cartas: {len(cards)} (no catálogo do jogo: {len(live_c)})")
@@ -770,19 +879,19 @@ for c in shown_cards.values():
          f'<tr><th>Tipo</th><td>{e(c["type"])}</td></tr><tr><th>Raridade</th><td>{e(c["rarity"])}</td></tr>',
          f'<tr><th>Custo</th><td>{e(c["cost"])} de Energia' + (f' + {c["blood"]} de Sangue' if c["blood"] else "") + "</td></tr>",
          f'<tr><th>Alvo</th><td>{e(c["target"])}</td></tr>',
-         f'<tr><th>Efeito</th><td>{e(c["desc"]) or "—"}</td></tr>']
+         f'<tr><th>Efeito</th><td>{linkify(c["desc"], "../") or "—"}</td></tr>']
     b.append("</table>")
     if c["up"]:
         nm = c["upname"] or c["name"] + "+"
         b.append(f'<h2>Normal × Melhorada</h2><table><tr><th></th><th>Normal</th><th class="up">Melhorada</th></tr>'
                  f'<tr><th>Nome</th><td>{e(c["name"])}</td><td class="up">{e(nm)}</td></tr>'
                  f'<tr><th>Custo</th><td>{e(c["cost"])}⚡</td><td class="up">{e(c["upcost"])}⚡</td></tr>'
-                 f'<tr><th>Efeito</th><td>{e(c["desc"])}</td><td class="up">{e(c["updesc"])}</td></tr></table>')
+                 f'<tr><th>Efeito</th><td>{linkify(c["desc"], "../")}</td><td class="up">{linkify(c["updesc"], "../")}</td></tr></table>')
     if c["effects"]:
         b.append('<h2>Efeitos (dados do motor)</h2><ul>' + "".join(f"<li>{e(x)}</li>" for x in c["effects"]) + "</ul>")
     if c["sts"]:
         b.append('<h2>Status envolvidos</h2>' + "".join(
-            f'<a class="tag" href="../status.html#s{i}">{e(status_name(i))}</a>' for i in c["sts"]))
+            f'<a class="tag" href="../status/{i}.html">{e(status_name(i))}</a>' for i in c["sts"]))
     b.append(f'<p class="mut">ID: {e(c["id"])}</p></div></div>')
     rel = [x for x in shown_cards.values() if x["hero"] == c["hero"] and x["type"] == c["type"] and x["id"] != c["id"]]
     rel = sorted(rel, key=lambda x: (abs(x["cost"] - c["cost"]), x["name"]))[:6]
@@ -853,12 +962,12 @@ for en in enemies.values():
     if en["cyclic"]:
         b.append("<h2>Ataques e ações (na ordem)</h2><table><tr><th>#</th><th>Ação</th><th>Intenção</th><th>Efeito</th></tr>")
         for i, m in enumerate(en["moves"], 1):
-            b.append(f'<tr><td>{i}</td><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td></tr>')
+            b.append(f'<tr><td>{i}</td><td><b>{e(m["name"])}</b></td><td>{e(m["intent"])}</td><td>{linkify("; ".join(m["effects"]), "../") or "—"}</td></tr>')
     else:
         b.append("<h2>Ataques e ações</h2><table><tr><th>Ação</th><th>Intenção</th><th>Efeito</th><th>Peso</th><th>Máx. seguidas</th></tr>")
         for m in en["moves"]:
             tag = ' <span class="tag">só por regra do chefe</span>' if m["scripted"] else ""
-            b.append(f'<tr><td><b>{e(m["name"])}</b>{tag}</td><td>{e(m["intent"])}</td><td>{e("; ".join(m["effects"])) or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
+            b.append(f'<tr><td><b>{e(m["name"])}</b>{tag}</td><td>{e(m["intent"])}</td><td>{linkify("; ".join(m["effects"]), "../") or "—"}</td><td>{m["weight"]}</td><td>{m["maxc"]}</td></tr>')
     b.append("</table>")
     if LEVELS:
         b.append("<h2>Por dificuldade</h2><p class='mut'>Jogando sozinho, calculado com as regras e o economia.json do jogo (PV e dano a mais arredondados para cima). Não inclui Força, Vulnerável e outros modificadores em combate.</p>")
@@ -904,27 +1013,71 @@ for en in enemies.values():
 # -------- relíquias
 live_r = {k: v for k, v in relics.items() if v["live"]} or relics
 print(f"Relíquias: {len(relics)} (no jogo: {len(live_r)})")
-body = ["<h1>Relíquias</h1>", '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">',
-        select("rar", "Raridade", RELIC_RARITY), '<span class="mut" id="cnt"></span></div>',
-        '<table><tr><th></th><th>Nome</th><th>Raridade</th><th>Efeito</th></tr>']
-for r in sorted(live_r.values(), key=lambda r: (RELIC_RARITY.index(r["rarity"]), r["name"])):
-    body.append(f'<tr data-f data-n="{e(r["name"])}" data-rar="{e(r["rarity"])}"><td style="width:64px">'
-                f'{imgtag(r["img"]).replace("<img", "<img width=56")}</td>'
-                f'<td><a href="reliquia/{slug(r["id"])}.html"><b>{e(r["name"])}</b></a></td><td>{e(r["rarity"])}</td><td>{e(r["desc"])}</td></tr>')
-    SEARCH.append((r["name"], "Relíquia", f'reliquia/{slug(r["id"])}.html'))
-body.append("</table>")
-body.append(filter_js(None))
-page("reliquias.html", "Relíquias", "\n".join(body))
+POOL_ALL = list(live_r.values())
+GERAL = "Geral"
+hero_opts = [GERAL] + [h["name"] for h in hero_list]
+org_opts = ["Inicial", "Luta (elite)", "Loja", "Evento", "Só Pesadelo", "Fora do pool"]
+
+
+def rel_hero(r):
+    return HERO_NAME.get(r["hero"], r["hero"]) if r["hero"] else GERAL
+
+
 for r in live_r.values():
-    b = [f'<div class="crumb"><a href="../reliquias.html">Relíquias</a></div>', f'<h1>{e(r["name"])}</h1>', '<div class="info">',
-         imgtag(r["img"], "../"), f'<div><table><tr><th>Raridade</th><td>{e(r["rarity"])}</td></tr><tr><th>Efeito</th><td>{e(r["desc"])}</td></tr></table>'
-         f'<p class="mut">ID: {e(r["id"])}</p></div></div>']
-    owners = [h for h in hero_list if h["relic"] == r["id"]]
-    if owners:
-        b.append("<h2>Relíquia inicial de</h2>" + ", ".join(f'<a href="../heroi/{slug(h["id"])}.html">{e(h["name"])}</a>' for h in owners))
-    same = [x for x in live_r.values() if x["rarity"] == r["rarity"] and x["id"] != r["id"]][:6]
+    r["org_short"], r["org_lines"] = relic_origin(r, POOL_ALL)
+    SEARCH.append((r["name"], "Relíquia", f'reliquia/{slug(r["id"])}.html'))
+
+body = ["<h1>Relíquias</h1>", f'<p class="mut">{len(live_r)} relíquias. Escolha um herói para ver só as dele (as iniciais ficam em "Inicial").</p>',
+        '<div class="filters" id="chips">' + "".join(f'<button type="button" class="chip" data-v="{e(v)}">{e(v)}</button>' for v in ["Todos"] + hero_opts) + "</div>",
+        '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">',
+        select("hero", "Herói", hero_opts), select("rar", "Raridade", RELIC_RARITY[:5]),
+        select("org", "Onde obter", org_opts), '<span class="mut"><span id="cnt"></span> exibidas</span></div>',
+        '<table><tr><th></th><th>Nome</th><th>Herói</th><th>Raridade</th><th>Onde obter</th><th>Efeito</th></tr>']
+for r in sorted(live_r.values(), key=lambda r: (rel_hero(r) != GERAL, rel_hero(r), RELIC_RARITY.index(r["rarity"]), r["name"])):
+    orgs = []
+    if "Inicial" in r["org_short"]:
+        orgs.append("Inicial")
+    if "Elite / luta marcada" in r["org_short"]:
+        orgs += ["Luta (elite)", "Loja", "Evento"]
+    if any(x.startswith("Só Pesadelo") for x in r["org_short"]):
+        orgs.append("Só Pesadelo")
+    if "Evento fixo" in r["org_short"] and "Evento" not in orgs:
+        orgs.append("Evento")
+    if "Fora do pool" in r["org_short"]:
+        orgs.append("Fora do pool")
+    r["orgs"] = orgs
+    body.append(f'<tr data-f data-n="{e(r["name"])}" data-hero="{e(rel_hero(r))}" data-rar="{e(r["rarity"])}" data-orgs="{e("|".join(orgs))}">'
+                f'<td style="width:64px">{imgtag(r["img"]).replace("<img", "<img width=56")}</td>'
+                f'<td><a href="reliquia/{slug(r["id"])}.html"><b>{e(r["name"])}</b></a></td><td>{e(rel_hero(r))}</td><td>{e(r["rarity"])}</td>'
+                f'<td class="mut">{e(", ".join(r["org_short"]))}</td><td>{linkify(r["desc"])}</td></tr>')
+body.append("</table>")
+body.append("""<style>.chip{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:5px 13px;cursor:pointer;font:inherit}.chip.on{background:var(--acc);border-color:var(--acc)}</style>
+<script>
+(function(){const items=[...document.querySelectorAll('tr[data-f]')];const sel=[...document.querySelectorAll('.filters select[data-k]')];const q=document.getElementById('fq');
+const chips=[...document.querySelectorAll('.chip')];let chip='';
+function ap(){const t=(q.value||'').toLowerCase();let n=0;items.forEach(it=>{let ok=!t||it.dataset.n.toLowerCase().includes(t);
+sel.forEach(s=>{if(!s.value)return;if(s.dataset.k==='org'){if(!it.dataset.orgs.split('|').includes(s.value))ok=false}else if(it.dataset[s.dataset.k]!==s.value)ok=false});
+if(chip&&it.dataset.hero!==chip)ok=false;it.style.display=ok?'':'none';if(ok)n++});document.getElementById('cnt').textContent=n}
+chips.forEach(c=>c.onclick=()=>{chip=c.dataset.v==='Todos'?'':c.dataset.v;chips.forEach(x=>x.classList.toggle('on',x===c));ap()});chips[0].classList.add('on');
+sel.forEach(s=>s.onchange=ap);q.oninput=ap;ap()})()</script>""")
+page("reliquias.html", "Relíquias", "\n".join(body))
+
+for r in live_r.values():
+    b = [f'<div class="crumb"><a href="../reliquias.html">Relíquias</a> › {e(rel_hero(r))}</div>', f'<h1>{e(r["name"])}</h1>', '<div class="info">',
+         imgtag(r["img"], "../"), '<div style="flex:1;min-width:280px"><table>',
+         f'<tr><th>Herói</th><td>{e(rel_hero(r))}</td></tr><tr><th>Raridade</th><td>{e(r["rarity"])}</td></tr>',
+         f'<tr><th>Efeito</th><td>{linkify(r["desc"], "../")}</td></tr>',
+         f'<tr><th>Onde obter</th><td>{e(", ".join(r["org_short"]))}</td></tr></table></div></div>',
+         "<h2>Condições e origem</h2><div class='box'><ul>" + "".join(f"<li>{e(x)}</li>" for x in r["org_lines"]) + "</ul></div>"]
+    hooks = [f"{re.sub(r'(?<!^)(?=[A-Z])', ' ', c_.replace('Relic', '')).strip()}" + (f" ({', '.join(f'{k}={v}' for k, v in d_.items())})" if d_ else "") for c_, d_ in r["hooks"]]
+    same_h = [x for x in live_r.values() if x["hero"] == r["hero"] and x["id"] != r["id"]]
+    cur = [f"É uma das {len([x for x in live_r.values() if x['hero'] == r['hero']])} relíquias " + (f"exclusivas de {e(HERO_NAME.get(r['hero'], r['hero']))}." if r["hero"] else "gerais do jogo."),
+           f"Raridade {e(r['rarity'])}: {len([x for x in live_r.values() if x['rarity'] == r['rarity']])} relíquias no total."]
+    b.append("<h2>Curiosidades</h2><div class='box'><ul>" + "".join(f"<li>{x}</li>" for x in cur) + "</ul></div>")
+    b.append("<h2>Dados técnicos (para a equipe)</h2><div class='box mut'>ID: " + e(r["id"]) + ("<br>Gatilhos: " + e("; ".join(hooks)) if hooks else "") + "</div>")
+    same = sorted([x for x in live_r.values() if x["rarity"] == r["rarity"] and x["hero"] == r["hero"] and x["id"] != r["id"]], key=lambda x: x["name"])[:6]
     if same:
-        b.append(f"<h2>Outras relíquias {e(r['rarity'])}s</h2><div class='grid'>")
+        b.append(f"<h2>Outras relíquias {e(r['rarity'])}s de {e(rel_hero(r))}</h2><div class='grid'>")
         for x in same:
             b.append(tile(f'../reliquia/{slug(x["id"])}.html', x["name"], x["rarity"], x["img"]))
         b.append("</div>")
@@ -950,23 +1103,120 @@ for en in enemies.values():
     for m in en["moves"]:
         for i in m["sts"]:
             uses_e[i].add(en["id"])
-body = ["<h1>Status e mecânicas</h1><p class='mut'>Efeitos que aparecem sobre heróis e inimigos em combate. Textos iguais aos do tooltip do jogo.</p>"]
-for i, (n, deb, dec, d) in sorted(STATUS.items()):
-    ic = img_by_names("Status_" + ICON[i]) if i in ICON else None
-    body.append(f'<div class="box" id="s{i}"><div class="info" style="gap:14px;flex-wrap:nowrap;align-items:flex-start">'
-                f'<div style="width:64px;flex:none">{imgtag(ic).replace("<img", "<img style=width:64px;max-width:64px;border:0;background:none")}</div><div>'
-                f'<h2 style="margin:0;border:0">{e(n)} <span class="tag {"deb" if deb else "up"}">{"Debuff" if deb else "Buff"}</span>'
-                f'<span class="tag">{"Diminui por turno" if dec else "Permanente"}</span></h2><p>{e(d)}</p>')
-    if uses_c.get(i):
-        cs = sorted(uses_c[i], key=lambda c: c["name"])
-        body.append(f'<p class="mut">Cartas que aplicam ({len(cs)}): ' + ", ".join(
-            f'<a href="carta/{slug(c["id"])}.html">{e(c["name"])}</a>' for c in cs[:14]) + (" …" if len(cs) > 14 else "") + "</p>")
-    if uses_e.get(i):
-        body.append('<p class="mut">Inimigos que aplicam: ' + ", ".join(
-            f'<a href="inimigo/{slug(x)}.html">{e(enemies[x]["name"])}</a>' for x in sorted(uses_e[i])[:14]) + "</p>")
-    body.append("</div></div></div>")
-    SEARCH.append((n, "Status", f"status.html#s{i}"))
+
+
+def status_icon(i):
+    return img_by_names("Status_" + ICON[i]) if i in ICON else None
+
+
+def compare_html(i):
+    """Comparativos calculados com as mesmas contas do jogo (DamagePipeline / CombatEngine)."""
+    import math
+    dmg = lambda base, st=0, mult=1, weak=False, vul=False: max(0, math.floor((base + st * mult) * (0.75 if weak else 1) * (1.5 if vul else 1)))
+    blk = lambda base, dex=0, frail=False: max(0, math.floor((base + dex) * (0.75 if frail else 1)))
+    t = lambda head, rows: "<table><tr>" + "".join(f"<th>{e(h)}</th>" for h in head) + "</tr>" + "".join(
+        "<tr>" + "".join(f"<td>{e(c)}</td>" for c in r) + "</tr>" for r in rows) + "</table>"
+    if i == 0:
+        return ("<p>Conta do dano: <b>(dano da carta + Força × multiplicador) × Fraqueza × Vulnerável</b>, arredondado para baixo. "
+                "Cartas de golpes múltiplos somam a Força em <b>cada</b> golpe. Algumas cartas multiplicam a Força (×2, ×3).</p>"
+                + t(["Força", "Golpe de 6", "2 golpes de 4 (total)", "Carta com Força ×3 (base 6)"],
+                    [[f, dmg(6, f), 2 * dmg(4, f), dmg(6, f, 3)] for f in (0, 1, 2, 3, 5, 8)]))
+    if i == 1:
+        return ("<p>Conta da Proteção: <b>(Proteção da carta + Destreza) × Fragilidade</b>, arredondado para baixo.</p>"
+                + t(["Destreza", "Carta de 5 Proteção", "Carta de 8 Proteção", "Carta de 12 Proteção"],
+                    [[d, blk(5, d), blk(8, d), blk(12, d)] for d in (0, 1, 2, 3, 5)]))
+    if i == 2:
+        return ("<p>Quem está Vulnerável recebe <b>50% a mais</b> de dano de ataque (×1,5, arredondado para baixo). Perde 1 de duração por turno.</p>"
+                + t(["Golpe", "Normal", "Vulnerável", "Vulnerável + Fraqueza no atacante"],
+                    [[d, d, dmg(d, vul=True), dmg(d, weak=True, vul=True)] for d in (4, 6, 9, 12, 20)]))
+    if i == 3:
+        return ("<p>Quem está com Fraqueza causa <b>25% a menos</b> de dano de ataque (×0,75, arredondado para baixo). Perde 1 de duração por turno.</p>"
+                + t(["Golpe", "Normal", "Com Fraqueza", "Com Fraqueza + alvo Vulnerável"],
+                    [[d, d, dmg(d, weak=True), dmg(d, weak=True, vul=True)] for d in (4, 6, 9, 12, 20)]))
+    if i == 4:
+        return ("<p>Quem está Frágil ganha <b>25% a menos</b> de Proteção (×0,75, arredondado para baixo). Perde 1 de duração por turno.</p>"
+                + t(["Proteção da carta", "Normal", "Frágil", "Frágil com 2 de Destreza"],
+                    [[b_, b_, blk(b_, frail=True), blk(b_, 2, True)] for b_ in (5, 8, 10, 14)]))
+    if i == 5:
+        rows, tot, n = [], 0, 5
+        for turno in range(1, 6):
+            tot += n
+            rows.append([turno, n, tot])
+            n -= 1
+        return ("<p>No início do turno, perde vida igual aos pontos de Sangramento, <b>mesmo com Proteção</b>, e depois perde 1 ponto. "
+                "Exemplo com 5 pontos:</p>" + t(["Turno", "Vida perdida", "Total acumulado"], rows))
+    if i == 26:
+        rows, tot, n = [], 0, 8
+        for turno in range(1, 6):
+            if n <= 0:
+                break
+            tot += n
+            rows.append([turno, n, tot])
+            n //= 2
+        return ("<p>No início do turno, perde vida igual à Queimadura, <b>mesmo com Proteção</b>, e a Queimadura cai pela metade (arredonda para baixo; "
+                "com a Encarnação do Fogo ela não cai). Exemplo com 8 pontos:</p>" + t(["Turno", "Vida perdida", "Total acumulado"], rows))
+    if i == 6:
+        return ("<p>Quem atacar toma o valor de Espinhos de volta, a cada golpe. Um ataque de vários golpes dispara a cada um.</p>"
+                + t(["Espinhos", "Golpe único", "3 golpes"], [[n, n, 3 * n] for n in (2, 4, 6)]))
+    if i == 7:
+        return "<p>Dá o valor em Proteção no fim de cada turno, sem gastar carta.</p>" + t(["Placa", "Proteção em 3 turnos"], [[n, 3 * n] for n in (3, 5, 8)])
+    return ""
+
+
+LIST_ORDER = sorted(STATUS)
+body = ["<h1>Status e mecânicas</h1><p class='mut'>Clique em um status para ver como funciona, comparativos, cartas de exemplo e os inimigos que o usam. Textos iguais aos do tooltip do jogo.</p>",
+        '<div class="filters"><input id="fq" placeholder="Filtrar por nome…">' + select("k", "Tipo", ["Buff", "Debuff"]) + "</div>"]
+body.append('<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr))">')
+for i in LIST_ORDER:
+    n, deb, dec, d = STATUS[i]
+    body.append(f'<div data-f data-n="{e(n)}" data-k="{"Debuff" if deb else "Buff"}"><a class="box stbox" href="status/{i}.html">'
+                f'<div style="flex:none">{imgtag(status_icon(i)).replace("<img", "<img style=width:56px;max-width:56px;border:0;background:none")}</div>'
+                f'<div><b style="color:var(--gold)">{e(n)}</b> <span class="tag {"deb" if deb else "up"}">{"Debuff" if deb else "Buff"}</span>'
+                f'<br><span class="mut">{e(d[:150])}{"…" if len(d) > 150 else ""}</span></div></a></div>')
+    SEARCH.append((n, "Status", f"status/{i}.html"))
+body.append("</div>")
+body.append(filter_js(None))
 page("status.html", "Status", "\n".join(body))
+
+for i in LIST_ORDER:
+    n, deb, dec, d = STATUS[i]
+    b = [f'<div class="crumb"><a href="../status.html">Status</a></div>',
+         f'<div class="stbox"><div style="flex:none">{imgtag(status_icon(i), "../").replace("<img", "<img style=width:80px;max-width:80px;border:0;background:none")}</div>'
+         f'<div><h1 style="margin:0;border:0">{e(n)}</h1><span class="tag {"deb" if deb else "up"}">{"Debuff" if deb else "Buff"}</span>'
+         f'<span class="tag">{"Diminui 1 por turno" if dec else "Permanente"}</span></div></div>',
+         f'<div class="box"><b>O que faz</b><br>{linkify(d, "../")}</div>']
+    cmp_ = compare_html(i)
+    if cmp_:
+        b.append("<h2>Comparativos</h2>" + cmp_)
+    cs = sorted(uses_c.get(i, []), key=lambda c: (c["rarity"] != "Inicial", c["hero"], c["name"]))
+    # exemplo: um por herói primeiro, depois o resto
+    seen_h, ex, rest = set(), [], []
+    for c in cs:
+        (rest if c["hero"] in seen_h else ex).append(c)
+        seen_h.add(c["hero"])
+    shown = (ex + rest)[:12]
+    if shown:
+        b.append(f"<h2>Cartas que aplicam ({len(cs)})</h2><p class='mut'>Exemplos de heróis diferentes primeiro.</p><div class='grid'>")
+        for c in shown:
+            b.append(tile(f'../carta/{slug(c["id"])}.html', c["name"], f'{hero_label(c["hero"])} · {c["cost"]}⚡', c["img"], True))
+        b.append("</div>")
+        if len(cs) > 12:
+            b.append('<p class="mut">E mais: ' + ", ".join(f'<a href="../carta/{slug(c["id"])}.html">{e(c["name"])}</a>' for c in (ex + rest)[12:40]) + (" …" if len(cs) > 40 else "") + "</p>")
+    # cartas que citam o nome no texto (sem aplicar)
+    mention = [c for c in shown_cards.values() if re.search(r"(?<![\wÀ-ÿ])" + re.escape(n) + r"(?![\wÀ-ÿ])", c["desc"]) and i not in c["sts"]]
+    if mention:
+        mention = sorted(mention, key=lambda c: c["name"])
+        b.append(f"<h2>Cartas que citam no texto ({len(mention)})</h2><p class='mut'>Usam ou gastam {e(n)} sem aplicar.</p><div class='grid'>")
+        for c in mention[:12]:
+            b.append(tile(f'../carta/{slug(c["id"])}.html', c["name"], f'{hero_label(c["hero"])} · {c["cost"]}⚡', c["img"], True))
+        b.append("</div>")
+    if uses_e.get(i):
+        b.append(f"<h2>Inimigos que aplicam ({len(uses_e[i])})</h2><div class='grid'>")
+        for x in sorted(uses_e[i], key=lambda x: (-TIER.index(enemies[x]["tier"]), enemies[x]["name"]))[:18]:
+            en = enemies[x]
+            b.append(tile(f'../inimigo/{slug(x)}.html', en["name"], f'{en["tier"]} · {en["hp"][0]}–{en["hp"][1]} PV', en["img"]))
+        b.append("</div>")
+    page(f"status/{i}.html", n, "\n".join(b), 1)
 
 # -------- dificuldade
 if LEVELS:

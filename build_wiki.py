@@ -684,14 +684,14 @@ table{border-collapse:collapse;width:100%}th,td{border:1px solid var(--line);pad
 .gc{position:relative;aspect-ratio:240/335;container-type:inline-size;width:100%;font-family:'Red Hat Display',system-ui,sans-serif}
 .gc>*{position:absolute}.gc img.art{object-fit:cover;background:#0a0810}.gc img.fr{inset:0;width:100%;height:100%;pointer-events:none}
 .gc .tint{inset:0;mix-blend-mode:multiply;pointer-events:none}.gc.flat img{position:static;width:100%;height:100%;object-fit:cover;border-radius:6px}
-.gc .tt{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.gc .tt text{font-family:'Almendra','Red Hat Display',serif;font-weight:700;fill:var(--tc);stroke:#0b0708;stroke-width:9;paint-order:stroke;stroke-linejoin:round}
+.gc .tt{inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.gc .tt text{font-family:'Almendra','Red Hat Display',serif;font-weight:700;fill:var(--tc);stroke:#0b0708;stroke-width:9;paint-order:stroke;stroke-linejoin:round}.gc.up .tt text{fill:#05050d;stroke:rgba(5,5,13,.7);stroke-width:3}
 .gc .ty{display:flex;align-items:center;justify-content:center;font-size:5.4cqw;font-weight:700;letter-spacing:.06em;color:var(--yc);white-space:nowrap}
 .gc .ds{display:flex;align-items:center;justify-content:center;text-align:center;color:#ddd;line-height:1.22;overflow:hidden}.gc .ds i{font-style:normal;color:#d8a548}.gc .ds b{color:#fff;font-weight:700;text-decoration:underline dotted}
 .gc img.orb{left:-6.7%;top:-4.8%;width:23.3%;height:16.7%;object-fit:contain}
 .gc .cn{left:-6.7%;top:-4.8%;width:23.3%;height:16.7%;display:flex;align-items:center;justify-content:center;font-family:'Almendra','Red Hat Display',serif;font-weight:700;font-size:10.5cqw;color:var(--cc);-webkit-text-stroke:1.2px #0d0706;paint-order:stroke fill}
-.gc .bl{left:-13.8%;top:5.7%;width:20.3%;height:14.6%;background:radial-gradient(circle at 50% 62%,#c8141f,#5a0710 70%);border-radius:50% 50% 50% 50%/62% 62% 38% 38%;border:2px solid #dcae5c;display:flex;align-items:center;justify-content:center;font-family:'Almendra',serif;font-weight:700;font-size:8.5cqw;color:#fff}
+.gc img.bo{left:-13.8%;top:5.7%;width:20.3%;height:14.6%;object-fit:contain}.gc .bl{left:-13.8%;top:8.6%;width:20.3%;height:6%;display:flex;align-items:center;justify-content:center;font-family:"Almendra",serif;font-weight:700;font-size:9.5cqw;color:#fff;-webkit-text-stroke:1px #200}
 .gc img.gem{left:50%;width:7.5%;height:4.5%;transform:translate(-50%,-50%);object-fit:contain;filter:brightness(.8)}.gc img.gem.rare{filter:brightness(.8) drop-shadow(0 0 6px rgba(255,224,80,.85))}
-.gc.up{filter:drop-shadow(0 0 7px rgba(205,225,255,.75))}
+
 .ctile{display:block;color:var(--ink);text-align:center}.ctile:hover{text-decoration:none}.ctile small{display:block;color:var(--mut);margin-top:6px}
 .ctile .gc{transition:transform .12s}.ctile:hover .gc{transform:translateY(-3px)}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:22px 16px;padding:14px 10px 0 16px}
@@ -893,9 +893,99 @@ def load_card_style():
 
 load_card_style()
 
+
+# -------- moldura da carta melhorada: porta estática do shader CardUpgradePrism (platina + prisma)
+import numpy as np
+
+_UP_LOOK = {  # (ganho, metal 0 ouro/1 prata, pano)
+    "Executioner": (3.6, 1, True), "PirateOffering": (3.6, 0, False),
+}
+
+
+def _ss(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _lerp(a, b, t):
+    return a + (b - a) * t
+
+
+def _platinum(l):
+    c = _lerp(np.array([.035, .04, .06]), np.array([.30, .33, .41]), _ss(.07, .13, l)[..., None])
+    c = _lerp(c, np.array([.54, .58, .67]), _ss(.24, .30, l)[..., None])
+    c = _lerp(c, np.array([.76, .80, .87]), _ss(.42, .48, l)[..., None])
+    return _lerp(c, np.array([.95, .97, 1.]), _ss(.66, .72, l)[..., None])
+
+
+def _prism(h):
+    h = (np.floor(h * 9.) + _ss(.8, 1., h * 9. - np.floor(h * 9.))) / 9.
+    return .5 + .5 * np.cos(6.2832 * (h[..., None] + np.array([0., .67, .33])))
+
+
+_upf_cache = {}
+
+
+def upgraded_frame(fn, fset, banner, desc, tint):
+    """Moldura com filetes e faixa do nome em platina com cores de prisma (igual ao shader do jogo)."""
+    key = (fn, tint)
+    if key in _upf_cache:
+        return _upf_cache[key]
+    src = next(iter(FRAMES_DIR.rglob(fn + ".png")), None)
+    if src is None:
+        return None
+    gain, metal, cloth = _UP_LOOK.get(fset, (3.6, 1, False))
+    im = Image.open(src).convert("RGBA")
+    if im.width > MAXW:
+        im = im.resize((MAXW, round(im.height * MAXW / im.width)), Image.LANCZOS)
+    tex = np.asarray(im, dtype=np.float64) / 255.0
+    h_, w_ = tex.shape[:2]
+    yy, xx = np.mgrid[0:h_, 0:w_]
+    px, py = (xx + .5) / w_, (yy + .5) / h_
+    c = tex[..., :3]
+    a = tex[..., 3]
+    l = c @ np.array([.3, .59, .11])
+    hi, lo = c.max(-1), c.min(-1)
+    sat = (hi - lo) / np.maximum(hi, .01)
+    warm = (c[..., 1] - c[..., 2]) / np.maximum(hi - lo, .01)
+    bx, by = banner
+    dx = px - .5
+    off = np.abs(py - (bx + by * dx * dx))
+    bn = (1 - _ss(.043, .047, off)) * (np.abs(dx) <= .5 - .12)
+    clo = _ss(.5, .62, sat) * (1 - _ss(.22, .34, warm)) * (c[..., 1] <= c[..., 0])
+    if cloth:
+        bn = bn * (1 - clo)
+    x0, y0, x1, y1 = desc[0], desc[1], desc[2], min(desc[3], .87)
+    intext = (px >= x0) & (px <= x1) & (py >= y0) & (py <= y1)
+    gold = _ss(.28, .42, warm) * _ss(.22, .32, sat) * (c[..., 2] <= c[..., 1]) * (c[..., 1] <= c[..., 0]) * _ss(.10, .20, l)
+    silver = (~intext) * _ss(.26, .40, l)
+    m = gold if metal == 0 else silver
+    k = np.maximum(m, bn) * _ss(.6, .9, a)
+    lit = l * _lerp(_lerp(1.5, gain, bn), 1., _ss(.3, .6, l))
+    lit = np.maximum(lit, .50 * bn * _ss(.10, .18, l * gain))
+    plat = _platinum(lit)
+    hue = _prism(px * .75 + py * .55)
+    bb = bn[..., None]
+    plat = _lerp(plat, plat * _lerp(.42 + hue * .95, .66 + hue * .62, bb), .8)
+    dd = ((px + py * .45) / 2.6 + .212) % 1.0 * 2.6 - 1.3
+    gl = (1 - _ss(.088, .10, np.abs(dd))) + .6 * (1 - _ss(.02, .03, np.abs(dd - .18)))
+    plat = plat + (gl * .42 * _ss(.1, .3, lit))[..., None]
+    body = np.array([int(tint[i:i + 2], 16) / 255 for i in (1, 3, 5)]) if tint else np.ones(3)
+    rgb = _lerp(c * body, np.clip(plat, 0, 1), k[..., None])
+    out = np.dstack([np.clip(rgb, 0, 1), a])
+    res = Image.fromarray((out * 255 + .5).astype(np.uint8), "RGBA")
+    name = f"UP_{fn}_{(tint or 'x').strip('#')}.webp"
+    res.save(IMG / name, "WEBP", quality=88)
+    rel = f"img/{name}"
+    _upf_cache[key] = rel
+    return rel
+
+
 _GEM = {"Comum": "CARD_Gem_Common", "Incomum": "CARD_Gem_Uncommon", "Rara": "CARD_Gem_Rare"}
 ELEMENT_TINT = {8: "#E0702A", 9: "#3478B8", 10: "#C3D3CE", 11: "#7F8F3E"}  # Fogo, Água, Vento, Terra (ElementColor)
 _frame_cache = {}
+_bp = ASSETS / "_Project" / "Resources" / "UI" / "HudV3" / "Orb" / "ORB_Blood_Active.png"
+BLOOD = image(_bp) if _bp.exists() else None
 
 
 def frame_name(c):
@@ -943,6 +1033,10 @@ def card_html(c, up=False, pre=""):
     cost = c["upcost"] if up and c["up"] else c["cost"]
     blood = c["upblood"] if up and c["up"] else c["blood"]
     tint = next((v for bit, v in ELEMENT_TINT.items() if c["tags"] & (1 << bit)), None)
+    if up:
+        upf = upgraded_frame(fn, fset, (bx, by), D, tint)
+        if upf:
+            frame, tint = upf, None
     pct = lambda v: f"{v * 100:.3f}%"
     # título em arco: y = bx + by·d² (d = distância do meio, em fração da largura)
     H = 1000 * 335 / 240
@@ -979,7 +1073,7 @@ def card_html(c, up=False, pre=""):
         f'<span class="ty" style="left:{pct(Ty[0])};top:{pct(Ty[1])};width:{pct(Ty[2] - Ty[0])};height:{pct(Ty[3] - Ty[1])}">{e(c["type"]).upper()}</span>'
         f'<div class="ds" style="left:{pct(D[0])};top:{pct(D[1])};width:{pct(D[2] - D[0])};height:{pct(D[3] - D[1])};font-size:{dsize}cqw"><span>{dhtml}</span></div>'
         f'{f"<img class=orb src={pre}{orb} alt=>" if orb else ""}<span class="cn">{e(costtxt)}</span>'
-        f'{f"<div class=bl>{blood}</div>" if blood else ""}'
+        f'{f"<img class=bo src={pre}{BLOOD} alt=><span class=bl>{blood}</span>" if blood and BLOOD else f"<span class=bl>{blood}</span>" if blood else ""}'
         f'</div>')
 
 
